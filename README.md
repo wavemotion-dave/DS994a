@@ -6,6 +6,8 @@ See BIOS files further down for the ones you need.
 
 ![TI99/4a Screen](png/ti.bmp)
 
+DS994a is free to download and use... but if you have found anything I've done to be useful, buy me a virtual coffee here: https://ko-fi.com/wavemotiondave
+
 Features :
 -----------------------
 * Games and programs run at or near full speed across the spectrum of DS hardware (though the emulator targets the DSi / XL for optmium performance)
