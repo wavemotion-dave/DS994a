@@ -76,6 +76,7 @@ u8  debug_screen = 0;
 // ------------------------------------------------------------------------------------------------
 u8 bTIBIOSFound      = false;
 u8 bTIDISKFound      = false;
+extern u8 bSpeechRomLoaded;
 
 u8 soundEmuPause     __attribute__((section(".dtcm"))) = 1;       // Set to 1 to pause (mute) sound, 0 is sound unmuted (sound channels active)
 
@@ -2259,6 +2260,7 @@ int main(int argc, char **argv)
             if (bTIBIOSFound)          {DS_Print(2,idx++,0,"994aROM.bin   BIOS FOUND"); }
             if (bTIBIOSFound)          {DS_Print(2,idx++,0,"994aGROM.bin  GROM FOUND"); }
             if (bTIDISKFound)          {DS_Print(2,idx++,0,"994aDISK.bin  DSR  FOUND"); }
+            if (bSpeechRomLoaded)      {DS_Print(2,idx++,0,"spchrom.bin   ROM  FOUND"); }
             idx++;
             DS_Print(2,idx++,0,"TOUCH SCREEN / KEY TO BEGIN"); idx++;
 
@@ -2289,7 +2291,7 @@ int main(int argc, char **argv)
       }
       else
       {
-          tiDSChangeOptions();
+          MainMenuDisplay();
       }
 
       //  Run Machine

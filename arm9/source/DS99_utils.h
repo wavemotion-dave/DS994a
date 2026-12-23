@@ -43,6 +43,23 @@
 #define CART_TYPE_MBX_WITH_RAM  4
 #define CART_TYPE_PAGEDCRU      5
 
+typedef struct
+{
+    char    filename[MAX_ROM_LENGTH];       // Always uppercase to help strstr()
+    char    filepath[MAX_ROM_LENGTH];       // Where the file was found on the SD card
+    char    currdisk[MAX_ROM_LENGTH];       // Current disk name - since we can swap disks
+    u32     filesize;                       // How big this file was (0 if no file in this slot)
+    u32     filecrc;                        // The CRC32 of the file (0 if no file in this slot)
+} Media_t;
+
+#define MEDIA_CART      0
+#define MEDIA_DSK1      1
+#define MEDIA_DSK2      2
+#define MEDIA_DSK3      3
+
+#define MEDIA_MAX       4
+
+
 typedef struct {
   char szName[MAX_ROM_LENGTH];
   u8 uType;
@@ -116,7 +133,7 @@ extern int ucGameChoice;
 
 extern u8 showMessage(char *szCh1, char *szCh2);
 extern void TI99FindFiles(void);
-extern void tiDSChangeOptions(void);
+extern void MainMenuDisplay(void);
 extern void DrawCleanBackground(void);
 
 extern void DS_Print(int iX,int iY,int iScr,char *szMessage);

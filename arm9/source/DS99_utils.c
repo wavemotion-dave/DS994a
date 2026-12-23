@@ -21,7 +21,8 @@
 #include "DS99.h"
 #include "DS99mngt.h"
 #include "DS99_utils.h"
-
+#include "mainmenu.h"
+#include "minimenu.h"
 #include "splash.h"
 #include "options.h"
 
@@ -44,6 +45,8 @@ u32 file_size = 0;
 char currentDirROMs[MAX_PATH];
 char currentDirDSKs[MAX_PATH];
 char strBuf[40];
+
+Media_t myMedia[MEDIA_MAX]; // For the Cart and up to 3 disks...
 
 struct GlobalConfig_t globalConfig;
 struct Config_t AllConfigs[MAX_CONFIGS];
@@ -1927,8 +1930,9 @@ void tiDSChangeKeymap(void)
 // ----------------------------------------------------------------------------------
 // At the bottom of the main screen we show the currently selected filename and CRC
 // ----------------------------------------------------------------------------------
-void DisplayFileName(void)
+void DisplayFileNames(void)
 {
+    //TBD1 - use myMedia
     sprintf(szName,"%s",gpFic[ucGameChoice].szName);
     for (u8 i=strlen(szName)-1; i>0; i--) if (szName[i] == '.') {szName[i]=0;break;}
     if (strlen(szName)>30) szName[30]='\0';
@@ -1940,19 +1944,6 @@ void DisplayFileName(void)
         if (strlen(szName)>30) szName[30]='\0';
         DS_Print((16 - (strlen(szName)/2)),22,0,szName);
     }
-}
-
-//*****************************************************************************
-// Display TI99 screen and change options "main menu"
-//*****************************************************************************
-void affInfoOptions(u32 uY)
-{
-    DS_Print(2, 6,(uY==6  ? 2 : 0),("       INSERT  CARTRIDGE    "));
-    DS_Print(2, 8,(uY==8  ? 2 : 0),("        START  TI99/4A      "));
-    DS_Print(2,10,(uY==10 ? 2 : 0),("     REDEFINE  KEYS         "));
-    DS_Print(2,12,(uY==12 ? 2 : 0),("         CART  OPTIONS      "));
-    DS_Print(2,14,(uY==14 ? 2 : 0),("       GLOBAL  OPTIONS      "));
-    DS_Print(2,16,(uY==16 ? 2 : 0),("         QUIT  EMULATOR     "));
 }
 
 // --------------------------------------------------------------------
@@ -1969,7 +1960,6 @@ void NoGameSelected(u32 ucY)
     while (!(keysCurrent()  & (KEY_START | KEY_A)));
     while (keysCurrent()  & (KEY_START | KEY_A));
     dmaFillWords(dmaVal | (dmaVal<<16),(void*) bgGetMapPtr(bg1b)+5*32*2,32*18*2);
-    affInfoOptions(ucY);
 }
 
 void ReadFileCRCAndConfig(void)
@@ -1980,9 +1970,10 @@ void ReadFileCRCAndConfig(void)
 }
 
 // --------------------------------------------------------------------
-// Let the user select new options for the currently loaded game...
+// Main Menu - display the icons for the Cart and the Disks as well as
+// the main icons to configure the game, controller and play the game.
 // --------------------------------------------------------------------
-void tiDSChangeOptions(void)
+void MainMenuDisplay(void)
 {
   u16 ucHaut=0x00, ucBas=0x00,ucA=0x00,ucY= 6, bOK=0;
 
@@ -2000,26 +1991,22 @@ void tiDSChangeOptions(void)
   bg0b = bgInitSub(0, BgType_Text8bpp, BgSize_T_256x256, 31,0);
   bg1b = bgInitSub(1, BgType_Text8bpp, BgSize_T_256x256, 29,0);
   bgSetPriority(bg0b,1);bgSetPriority(bg1b,0);
-  decompress(optionsTiles, bgGetGfxPtr(bg0b), LZ77Vram);
-  decompress(optionsMap, (void*) bgGetMapPtr(bg0b), LZ77Vram);
-  dmaCopy((void*) optionsPal,(void*) BG_PALETTE_SUB,256*2);
+  decompress(mainmenuTiles, bgGetGfxPtr(bg0b), LZ77Vram);
+  decompress(mainmenuMap, (void*) bgGetMapPtr(bg0b), LZ77Vram);
+  dmaCopy((void*) mainmenuPal,(void*) BG_PALETTE_SUB,256*2);
   u16 dmaVal = *(bgGetMapPtr(bg1b)+24*32);
   dmaFillWords(dmaVal | (dmaVal<<16),(void*) bgGetMapPtr(bg1b),32*24*2);
 
-  affInfoOptions(ucY);
+  DisplayFileNames();
 
-  if (ucGameChoice != -1)
-  {
-      DisplayFileName();
-  }
-
+  //TBD2 - this whole block should be reworked to handle the minimenu.png icons... touching the cart icon (at the very top) should 
+  //       let the user pick a cartridge (non .dsk) file. The next 3 icons are for DSK1, DSK2 and DSK3. The bottom icons let the user
+  //       configure a game, configure the controller map and play the game.
   while (!bOK) {
     if (keysCurrent()  & KEY_UP) {
       if (!ucHaut) {
-        affInfoOptions(32);
         ucY = (ucY == 6 ? 16 : ucY -2);
         ucHaut=0x01;
-        affInfoOptions(ucY);
       }
       else {
         ucHaut++;
@@ -2031,10 +2018,8 @@ void tiDSChangeOptions(void)
     }
     if (keysCurrent()  & KEY_DOWN) {
       if (!ucBas) {
-        affInfoOptions(32);
         ucY = (ucY == 16 ? 6 : ucY +2);
         ucBas=0x01;
-        affInfoOptions(ucY);
       }
       else {
         ucBas++;
@@ -2054,10 +2039,9 @@ void tiDSChangeOptions(void)
             if (ucGameChoice != -1)
             {
                 ReadFileCRCAndConfig(); // Get CRC32 of the file and read the config/keys
-                DisplayFileName();      // And put up the filename on the bottom screen
+                DisplayFileNames();      // And put up the filename on the bottom screen
             }
             ucY = 8;
-            affInfoOptions(ucY);
             break;
           case 8 :     // START TI99/4A RUNNING
             if (ucGameChoice != -1)
@@ -2074,8 +2058,7 @@ void tiDSChangeOptions(void)
             {
                 tiDSChangeKeymap();
                 dmaFillWords(dmaVal | (dmaVal<<16),(void*) bgGetMapPtr(bg1b)+3*32*2,32*21*2);
-                affInfoOptions(ucY);
-                DisplayFileName();
+                DisplayFileNames();
             }
             else
             {
@@ -2087,8 +2070,7 @@ void tiDSChangeOptions(void)
             {
                 tiDSGameOptions();
                 dmaFillWords(dmaVal | (dmaVal<<16),(void*) bgGetMapPtr(bg1b)+3*32*2,32*21*2);
-                affInfoOptions(ucY);
-                DisplayFileName();
+                DisplayFileNames();
             }
             else
             {
@@ -2099,8 +2081,7 @@ void tiDSChangeOptions(void)
           case 14 :     // GLOBAL OPTIONS
             tiDSGlobalOptions();
             dmaFillWords(dmaVal | (dmaVal<<16),(void*) bgGetMapPtr(bg1b)+3*32*2,32*21*2);
-            affInfoOptions(ucY);
-            DisplayFileName();
+            DisplayFileNames();
             break;
 
           case 16 :     // QUIT EMULATOR

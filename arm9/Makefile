@@ -68,7 +68,7 @@ SFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.s)))
 BINFILES	:=	$(foreach dir,$(DATA),$(notdir $(wildcard $(dir)/*.bin)))
 PNGFILES	:=	$(foreach dir,$(GRAPHICS),$(notdir $(wildcard $(dir)/*.png)))
 
-OSPECIALS :=  splash.o options.o ti99kbd.o ds99kbd.o alphakbd.o pdev_bg0.o debug.o
+OSPECIALS :=  splash.o options.o ti99kbd.o ds99kbd.o alphakbd.o pdev_bg0.o mainmenu.o minimenu.o debug.o
 
 #---------------------------------------------------------------------------------
 # use CXX for linking C++ projects, CC for standard C
@@ -156,6 +156,12 @@ debug.s debug.h : debug.png
 	grit $^ -o $@  -gt -mrt -mR8 -mLs -gzl -mzl
 
 pdev_bg0.s pdev_bg0.h : pdev_bg0.png
+	grit $^ -o $@  -gt -mrt -mR8 -mLs -gzl -mzl
+
+mainmenu.s mainmenu.h : mainmenu.png
+	grit $^ -o $@  -gt -mrt -mR8 -mLs -gzl -mzl
+
+minimenu.s minimenu.h : minimenu.png
 	grit $^ -o $@  -gt -mrt -mR8 -mLs -gzl -mzl
 
 -include $(DEPENDS)

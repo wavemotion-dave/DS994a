@@ -24,7 +24,7 @@
 // The chip itself lives in tms5200.c
 
 Speech_t Speech __attribute__((section(".dtcm")));
-static u8 bSpeechRomLoaded = 0;
+u8 bSpeechRomLoaded = 0;
 
 void SpeechLoadROM(void)
 {
