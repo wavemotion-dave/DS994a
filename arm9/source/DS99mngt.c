@@ -339,55 +339,13 @@ u8 TI99Init(char *szGame, u8 bInitDisks)
     tms9900.cartBankPtr = MemCPU+0x6000;
 
     // -----------------------------------------------------------------------
-    // If bInitDisks parameter is TRUE, we look and load up any .dsk files 
-    // associated with  this program / cart. Otherwise we are considering
-    // this a 'soft reset' and leave the disks mounted (or unmounted) as-is...
+    // If bInitDisks parameter is TRUE, the disk system was just cleared so we
+    // mount whatever is in the DSK slots (see myMedia[]). Otherwise this is
+    // a 'soft reset' and we leave the disks mounted (or unmounted) as-is...
     // -----------------------------------------------------------------------
     if (bInitDisks)
     {
-        // ---------------------------------------------------------------
-        // Check if there are any .dsk files associated with this load...
-        // This will allow quick mounting of various .dsk files into mem.
-        // ---------------------------------------------------------------
-        strcpy(tmpBuf, szGame);
-        tmpBuf[strlen(tmpBuf)-3] = 'd';
-        tmpBuf[strlen(tmpBuf)-2] = 's';
-        tmpBuf[strlen(tmpBuf)-1] = 'k';
-        for (u8 drivesel = DSK1; drivesel < MAX_DSKS; drivesel++)
-        {
-            tmpBuf[strlen(tmpBuf)-5] = '1' + drivesel;
-            FILE *infile = fopen(tmpBuf, "rb");
-            if (infile) // Does the .dsk file exist?
-            {
-                extern char currentDirDSKs[];
-                fclose(infile);
-                getcwd(currentDirDSKs, MAX_PATH);
-                disk_mount(drivesel, currentDirDSKs, tmpBuf);
-            }
-        }
-
-        // -------------------------------------------------------------------
-        // Alternate filename check for loaded disks... This one just checks
-        // for the same filename with a '1' '2' or '3' tacked on to the end.
-        // -------------------------------------------------------------------
-        strcpy(tmpBuf, szGame);
-        strcat(tmpBuf, "X");
-        tmpBuf[strlen(tmpBuf)-4] = '.';
-        tmpBuf[strlen(tmpBuf)-3] = 'd';
-        tmpBuf[strlen(tmpBuf)-2] = 's';
-        tmpBuf[strlen(tmpBuf)-1] = 'k';
-        for (u8 drivesel = DSK1; drivesel < MAX_DSKS; drivesel++)
-        {
-            tmpBuf[strlen(tmpBuf)-5] = '1' + drivesel;
-            FILE *infile = fopen(tmpBuf, "rb");
-            if (infile) // Does the .dsk file exist?
-            {
-                extern char currentDirDSKs[];
-                fclose(infile);
-                getcwd(currentDirDSKs, MAX_PATH);
-                disk_mount(drivesel, currentDirDSKs, tmpBuf);
-            }
-        }
+        MediaMountDisks();
     }
 
     // --------------------------------------------------------------------
@@ -491,7 +449,6 @@ void getfile_crc(const char *path)
     file_crc = getFileCrc(path);        // The CRC is used as a unique ID to save out High Scores and Configuration...
     DS_Print(1,5,6, "                              ");
 }
-
 
 // --------------------------------------------------------------------------------
 // The main CPU loop... here we run one scanline of CPU instructions and then go

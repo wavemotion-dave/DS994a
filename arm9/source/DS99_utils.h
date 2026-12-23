@@ -134,6 +134,8 @@ extern int ucGameChoice;
 extern u8 showMessage(char *szCh1, char *szCh2);
 extern void TI99FindFiles(void);
 extern void MainMenuDisplay(void);
+extern void tiDSGameOptions(void);
+extern void tiDSChangeKeymap(void);
 extern void DrawCleanBackground(void);
 
 extern void DS_Print(int iX,int iY,int iScr,char *szMessage);
@@ -142,7 +144,10 @@ extern unsigned int crc32(unsigned int crc, const unsigned char *buf, unsigned i
 extern void TILoadDiskFile(void);
 
 extern void FadeToColor(unsigned char ucSens, unsigned short ucBG, unsigned char ucScr, unsigned char valEnd, unsigned char uWait);
-extern void DisplayFileName(void);
+extern void DisplayFileNames(void);
+extern void MediaEject(u8 slot);
+extern void MediaInsertDisk(u8 slot, const char *path, const char *name);
+extern void MediaMountDisks(void);
 
 extern void SetDiagonals(void);
 extern void MapESDX(void);

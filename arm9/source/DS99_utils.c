@@ -21,6 +21,8 @@
 #include "DS99.h"
 #include "DS99mngt.h"
 #include "DS99_utils.h"
+#include "disk.h"
+#include <sys/stat.h>
 #include "mainmenu.h"
 #include "minimenu.h"
 #include "splash.h"
@@ -1398,8 +1400,7 @@ void SetDefaultGameConfig(void)
     if (file_crc == 0x134144dc) myConfig.cartType = CART_TYPE_MINIMEM;       // The Mini-Memory module uses this special carttype
 
     // If the filename of the chosen cart contains _cru just before the extension, we assume this is one of the Databiotics Paged CRU types
-    if (strstr(gpFic[ucGameChoice].szName, "_cru.") != NULL) myConfig.cartType = CART_TYPE_PAGEDCRU;
-    if (strstr(gpFic[ucGameChoice].szName, "_CRU.") != NULL) myConfig.cartType = CART_TYPE_PAGEDCRU;
+    if (strstr(myMedia[MEDIA_CART].filename, "_CRU.") != NULL) myConfig.cartType = CART_TYPE_PAGEDCRU;
 }
 
 // -------------------------------------------------------------------------
@@ -1928,21 +1929,133 @@ void tiDSChangeKeymap(void)
 
 
 // ----------------------------------------------------------------------------------
-// At the bottom of the main screen we show the currently selected filename and CRC
+// myMedia[] tracks what is in the cart slot and in DSK1, DSK2 and DSK3. For all
+// slots 'filename' is uppercase; for disks 'currdisk' keeps the name as found.
+// A filesize of zero means the slot is empty.
+// ----------------------------------------------------------------------------------
+void MediaEject(u8 slot)
+{
+    memset(&myMedia[slot], 0x00, sizeof(Media_t));
+}
+
+static void MediaSet(u8 slot, const char *path, const char *name, u32 crc, u32 size)
+{
+    MediaEject(slot);
+    snprintf(myMedia[slot].filename, sizeof(myMedia[slot].filename), "%s", name);
+    strupr(myMedia[slot].filename);
+    snprintf(myMedia[slot].filepath, sizeof(myMedia[slot].filepath), "%s", path);
+    if (slot != MEDIA_CART) snprintf(myMedia[slot].currdisk, sizeof(myMedia[slot].currdisk), "%s", name);
+    myMedia[slot].filecrc  = crc;
+    myMedia[slot].filesize = size;
+}
+
+void MediaInsertDisk(u8 slot, const char *path, const char *name)
+{
+    struct stat st;
+    char fullName[MAX_PATH + MAX_ROM_LENGTH + 2];
+
+    snprintf(fullName, sizeof(fullName), "%s%s%s", path, (path[strlen(path)-1] == '/' ? "" : "/"), name);
+    if (stat(fullName, &st) != 0) return;   // No such file - leave the slot alone
+
+    u32 savedSize = file_size;              // getFileCrc() overwrites this global
+    u32 crc = getFileCrc(fullName);
+    file_size = savedSize;
+
+    MediaSet(slot, path, name, crc, st.st_size);
+}
+
+// ----------------------------------------------------------------------------------
+// Put a cart (found in the current directory) into the cart slot. Any .dsk files
+// that go along with it are placed into DSK1-DSK3. Two naming styles are checked:
+// the last character of the name replaced by 1/2/3, or 1/2/3 added to the name.
+// ----------------------------------------------------------------------------------
+static void MediaInsertCart(const char *name)
+{
+    char path[MAX_PATH];
+    char base[MAX_ROM_LENGTH];
+    char dskName[MAX_ROM_LENGTH + 8];
+
+    for (u8 slot = 0; slot < MEDIA_MAX; slot++) MediaEject(slot);
+
+    getcwd(path, MAX_PATH);
+    getfile_crc(name);
+    MediaSet(MEDIA_CART, path, name, file_crc, file_size);
+
+    snprintf(base, sizeof(base), "%s", name);
+    char *ext = strrchr(base, '.');
+    if (ext) *ext = 0;
+    if (base[0] == 0) return;
+
+    for (u8 style = 0; style < 2; style++)
+    {
+        for (u8 drive = 0; drive < 3; drive++)
+        {
+            int keep = strlen(base) - (style == 0 ? 1 : 0);
+            snprintf(dskName, sizeof(dskName), "%.*s%c.dsk", keep, base, '1' + drive);
+            MediaInsertDisk(MEDIA_DSK1 + drive, path, dskName);
+            if (myMedia[MEDIA_DSK1 + drive].filesize) strcpy(currentDirDSKs, path);
+        }
+    }
+}
+
+// ----------------------------------------------------------------------------------
+// Mount whatever is in the disk slots. Called after the disk system is initialized.
+// ----------------------------------------------------------------------------------
+void MediaMountDisks(void)
+{
+    char savedDir[MAX_PATH];
+    getcwd(savedDir, MAX_PATH);             // disk_mount() changes directory
+
+    for (u8 drive = 0; drive < 3; drive++)
+    {
+        Media_t *media = &myMedia[MEDIA_DSK1 + drive];
+        if (media->filesize) disk_mount(DSK1 + drive, media->filepath, media->currdisk);
+    }
+
+    chdir(savedDir);
+}
+
+// ----------------------------------------------------------------------------------
+// The cart picker rebuilds gpFic[] and both pickers change directory. The rest of
+// the emulator expects gpFic[ucGameAct] and the current directory to be the cart.
+// ----------------------------------------------------------------------------------
+static void MediaRestoreCart(void)
+{
+    if (myMedia[MEDIA_CART].filesize == 0) return;
+
+    strcpy(gpFic[ucGameAct].szName, myMedia[MEDIA_CART].filename);
+    gpFic[ucGameAct].uType = TI99ROM;
+    ucGameChoice = ucGameAct;
+    strcpy(currentDirROMs, myMedia[MEDIA_CART].filepath);
+    chdir(currentDirROMs);
+}
+
+// ----------------------------------------------------------------------------------
+// Next to each icon on the main menu we show the name of the file in that slot.
 // ----------------------------------------------------------------------------------
 void DisplayFileNames(void)
 {
-    //TBD1 - use myMedia
-    sprintf(szName,"%s",gpFic[ucGameChoice].szName);
-    for (u8 i=strlen(szName)-1; i>0; i--) if (szName[i] == '.') {szName[i]=0;break;}
-    if (strlen(szName)>30) szName[30]='\0';
-    DS_Print((16 - (strlen(szName)/2)),21,0,szName);
-    if (strlen(gpFic[ucGameChoice].szName) >= 35)   // If there is more than a few characters left, show it on the 2nd line
+    static const u8 slotRow[MEDIA_MAX] = {2, 8, 14, 0};
+    char name[MAX_ROM_LENGTH];
+    char line[32];
+
+    for (u8 slot = 0; slot < MEDIA_MAX-1; slot++)
     {
-        sprintf(szName,"%s",gpFic[ucGameChoice].szName+30);
-        for (u8 i=strlen(szName)-1; i>0; i--) if (szName[i] == '.') {szName[i]=0;break;}
-        if (strlen(szName)>30) szName[30]='\0';
-        DS_Print((16 - (strlen(szName)/2)),22,0,szName);
+        snprintf(name, sizeof(name), "%s", (slot == MEDIA_CART) ? myMedia[slot].filename : myMedia[slot].currdisk);
+        char *ext = strrchr(name, '.');
+        if (ext) *ext = 0;
+        strupr(name);
+        if (myMedia[slot].filesize == 0) strcpy(name, (slot == MEDIA_CART) ? "NO CARTRIDGE" : "EMPTY");
+
+        snprintf(line, sizeof(line), "%-22.22s", name);
+        DS_Print(7, slotRow[slot], 0, line);
+        snprintf(line, sizeof(line), "%-22.22s", (strlen(name) > 22) ? name+22 : "");
+        DS_Print(7, slotRow[slot]+1, 0, line);
+
+        // The graphical 'X' (two tiles wide, two tall) to eject - only if the slot is filled
+        bool filled = (myMedia[slot].filesize != 0);
+        DS_Print(30, slotRow[slot],   filled ? 2 : 0, (char*)(filled ? "!\"" : "  "));
+        DS_Print(30, slotRow[slot]+1, filled ? 2 : 0, (char*)(filled ? "AB"  : "  "));
     }
 }
 
@@ -1952,21 +2065,55 @@ void DisplayFileNames(void)
 void NoGameSelected(u32 ucY)
 {
     unsigned short dmaVal = *(bgGetMapPtr(bg1b)+24*32);
-    while (keysCurrent()  & (KEY_START | KEY_A));
+    while (keysCurrent()  & (KEY_START | KEY_A | KEY_TOUCH));
     dmaFillWords(dmaVal | (dmaVal<<16),(void*) bgGetMapPtr(bg1b)+5*32*2,32*18*2);
     DS_Print(5,10,0,("   NO CART SELECTED   "));
     DS_Print(5,12,0,("  PLEASE, USE MENU TO "));
     DS_Print(5,14,0,("   INSERT CARTRIDGE   "));
-    while (!(keysCurrent()  & (KEY_START | KEY_A)));
-    while (keysCurrent()  & (KEY_START | KEY_A));
+    while (!(keysCurrent()  & (KEY_START | KEY_A | KEY_B  | KEY_TOUCH)));
+    while (keysCurrent()  & (KEY_START | KEY_A | KEY_B | KEY_TOUCH));
     dmaFillWords(dmaVal | (dmaVal<<16),(void*) bgGetMapPtr(bg1b)+5*32*2,32*18*2);
 }
 
 void ReadFileCRCAndConfig(void)
 {
-    getfile_crc(gpFic[ucGameChoice].szName);
+    MediaInsertCart(gpFic[ucGameChoice].szName);    // Fill in myMedia[] and get the CRC32
 
     FindAndLoadConfig();    // Try to find keymap and config for this file...
+}
+
+// The icons on the main menu
+enum {ICON_CART, ICON_DSK1, ICON_DSK2, ICON_QUIT, ICON_OPTIONS, ICON_PLAY, ICON_KEYS, ICON_MAX};
+
+// Touch areas for the eject 'X' on the Cart and DSK1-DSK3 rows
+static const struct {u8 y1, y2;} ejectArea[MEDIA_MAX] = {{8, 39}, {48, 79}, {88, 111}, {120, 151}};
+#define EJECT_X1    232
+
+// Touch areas in pixels, matched to mainmenu.png
+static const struct {u8 x1, y1, x2, y2;} iconArea[ICON_MAX] =
+{
+    {  8,   2, 210,  54},   // Cartridge
+    { 14,  54, 210,  99},   // DSK1
+    { 14,  99, 210, 145},   // DSK2
+    {  1, 154,  64, 191},   // Quit
+    { 64, 154, 128, 191},   // Game Options
+    {128, 154, 196, 191},   // Play
+    {196, 154, 253, 191},   // Controller Keymap
+};
+
+static void DrawMainMenu(void)
+{
+    swiWaitForVBlank();
+    bg0b = bgInitSub(0, BgType_Text8bpp, BgSize_T_256x256, 31,0);
+    bg1b = bgInitSub(1, BgType_Text8bpp, BgSize_T_256x256, 29,0);
+    bgSetPriority(bg0b,1);bgSetPriority(bg1b,0);
+    decompress(mainmenuTiles, bgGetGfxPtr(bg0b), LZ77Vram);
+    decompress(mainmenuMap, (void*) bgGetMapPtr(bg0b), LZ77Vram);
+    dmaCopy((void*) mainmenuPal,(void*) BG_PALETTE_SUB,256*2);
+    u16 dmaVal = *(bgGetMapPtr(bg1b)+24*32);
+    dmaFillWords(dmaVal | (dmaVal<<16),(void*) bgGetMapPtr(bg1b),32*24*2);
+
+    DisplayFileNames();
 }
 
 // --------------------------------------------------------------------
@@ -1975,7 +2122,8 @@ void ReadFileCRCAndConfig(void)
 // --------------------------------------------------------------------
 void MainMenuDisplay(void)
 {
-  u16 ucHaut=0x00, ucBas=0x00,ucA=0x00,ucY= 6, bOK=0;
+  u32 lastKeys = 0xFFFFFFFF;    // Ignore anything already held on the way in
+  bool bOK = false;
 
   // Display the screen at the top
   videoSetMode(MODE_0_2D | DISPLAY_BG0_ACTIVE);
@@ -1987,125 +2135,96 @@ void MainMenuDisplay(void)
   decompress(splashMap, (void*) bgGetMapPtr(bg0), LZ77Vram);
   dmaCopy((void*) splashPal,(void*) BG_PALETTE,256*2);
 
+  MediaRestoreCart();
+
   // Display the screen at the bottom
-  bg0b = bgInitSub(0, BgType_Text8bpp, BgSize_T_256x256, 31,0);
-  bg1b = bgInitSub(1, BgType_Text8bpp, BgSize_T_256x256, 29,0);
-  bgSetPriority(bg0b,1);bgSetPriority(bg1b,0);
-  decompress(mainmenuTiles, bgGetGfxPtr(bg0b), LZ77Vram);
-  decompress(mainmenuMap, (void*) bgGetMapPtr(bg0b), LZ77Vram);
-  dmaCopy((void*) mainmenuPal,(void*) BG_PALETTE_SUB,256*2);
-  u16 dmaVal = *(bgGetMapPtr(bg1b)+24*32);
-  dmaFillWords(dmaVal | (dmaVal<<16),(void*) bgGetMapPtr(bg1b),32*24*2);
+  DrawMainMenu();
 
-  DisplayFileNames();
+  while (!bOK)
+  {
+    u32 keys = keysCurrent();
+    u32 pressed = keys & ~lastKeys;
+    u8 action = ICON_MAX;   // Nothing picked yet
+    lastKeys = keys;
 
-  //TBD2 - this whole block should be reworked to handle the minimenu.png icons... touching the cart icon (at the very top) should 
-  //       let the user pick a cartridge (non .dsk) file. The next 3 icons are for DSK1, DSK2 and DSK3. The bottom icons let the user
-  //       configure a game, configure the controller map and play the game.
-  while (!bOK) {
-    if (keysCurrent()  & KEY_UP) {
-      if (!ucHaut) {
-        ucY = (ucY == 6 ? 16 : ucY -2);
-        ucHaut=0x01;
-      }
-      else {
-        ucHaut++;
-        if (ucHaut>10) ucHaut=0;
-      }
+    if (pressed & KEY_START) action = ICON_PLAY;
+
+    if (pressed & KEY_TOUCH)
+    {
+        touchPosition touch;
+        touchRead(&touch);
+        for (u8 i = 0; i < ICON_MAX; i++)
+        {
+            if ((touch.px >= iconArea[i].x1) && (touch.px <= iconArea[i].x2) && (touch.py >= iconArea[i].y1) && (touch.py <= iconArea[i].y2))
+            {
+                action = i;
+            }
+        }
+
+        for (u8 slot = 0; slot < MEDIA_MAX; slot++)
+        {
+            if ((touch.px >= EJECT_X1) && (touch.py >= ejectArea[slot].y1) && (touch.py <= ejectArea[slot].y2) && myMedia[slot].filesize)
+            {
+                MediaEject(slot);
+                if (slot == MEDIA_CART) ucGameChoice = -1;
+                DisplayFileNames();     // Also removes the 'X'
+            }
+        }
     }
-    else {
-      ucHaut = 0;
+
+    if (action == ICON_QUIT) exit(1);
+
+    if (action == ICON_PLAY && myMedia[MEDIA_CART].filesize)
+    {
+        bOK = true;
     }
-    if (keysCurrent()  & KEY_DOWN) {
-      if (!ucBas) {
-        ucY = (ucY == 16 ? 6 : ucY +2);
-        ucBas=0x01;
-      }
-      else {
-        ucBas++;
-        if (ucBas>10) ucBas=0;
-      }
-    }
-    else {
-      ucBas = 0;
-    }
-    if (keysCurrent()  & KEY_A) {
-      if (!ucA) {
-        ucA = 0x01;
-        switch (ucY) {
-          case 6 :      // INSERT CARTRIDGE
+    else if (action != ICON_MAX)
+    {
+        DrawCleanBackground();  // The sub-menus need a screen without the icons
+
+        switch (action)
+        {
+          case ICON_CART:
             tiDSLoadFile();
-            dmaFillWords(dmaVal | (dmaVal<<16),(void*) bgGetMapPtr(bg1b)+3*32*2,32*21*2);
             if (ucGameChoice != -1)
             {
                 ReadFileCRCAndConfig(); // Get CRC32 of the file and read the config/keys
-                DisplayFileNames();      // And put up the filename on the bottom screen
             }
-            ucY = 8;
-            break;
-          case 8 :     // START TI99/4A RUNNING
-            if (ucGameChoice != -1)
-            {
-              bOK = 1;
-            }
-            else
-            {
-                NoGameSelected(ucY);
-            }
-            break;
-          case 10 :     // REDEFINE KEYS
-            if (ucGameChoice != -1)
-            {
-                tiDSChangeKeymap();
-                dmaFillWords(dmaVal | (dmaVal<<16),(void*) bgGetMapPtr(bg1b)+3*32*2,32*21*2);
-                DisplayFileNames();
-            }
-            else
-            {
-                NoGameSelected(ucY);
-            }
-            break;
-          case 12 :     // CART OPTIONS
-            if (ucGameChoice != -1)
-            {
-                tiDSGameOptions();
-                dmaFillWords(dmaVal | (dmaVal<<16),(void*) bgGetMapPtr(bg1b)+3*32*2,32*21*2);
-                DisplayFileNames();
-            }
-            else
-            {
-               NoGameSelected(ucY);
-            }
+            MediaRestoreCart();         // Backing out keeps the previous cart
             break;
 
-          case 14 :     // GLOBAL OPTIONS
-            tiDSGlobalOptions();
-            dmaFillWords(dmaVal | (dmaVal<<16),(void*) bgGetMapPtr(bg1b)+3*32*2,32*21*2);
-            DisplayFileNames();
+          case ICON_DSK1:
+          case ICON_DSK2:
+          {
+            char title[24];
+            sprintf(title, "SELECT DISK FOR DSK%d", action - ICON_DSK1 + 1);
+            DS_Print(6,1,6,title);
+            myDskFile[0] = 0;           // So we can tell if the user backed out
+            TILoadDiskFile();           // Sets myDskFile[] and myDskPath[]
+            DrawCleanBackground();
+            if (myDskFile[0]) MediaInsertDisk(MEDIA_DSK1 + (action - ICON_DSK1), myDskPath, myDskFile);
+            MediaRestoreCart();
             break;
+          }
 
-          case 16 :     // QUIT EMULATOR
-            exit(1);
+          default:  // Cart options, keymap or play - all of which need a cart
+            if (myMedia[MEDIA_CART].filesize == 0)
+            {
+                if (action == ICON_OPTIONS) tiDSGlobalOptions();
+                else NoGameSelected(0);
+            }
+            else if (action == ICON_OPTIONS) tiDSGameOptions();
+            else tiDSChangeKeymap();
             break;
-
         }
-      }
+
+        DrawMainMenu();
+        lastKeys = 0xFFFFFFFF;          // Wait for release before acting again
     }
-    else
-      ucA = 0x00;
-    if (keysCurrent()  & KEY_START) {
-      if (ucGameChoice != -1)
-      {
-        bOK = 1;
-      }
-      else
-      {
-        NoGameSelected(ucY);
-      }
-    }
+
     swiWaitForVBlank();
   }
-  while (keysCurrent()  & (KEY_START | KEY_A));
+  while (keysCurrent()  & (KEY_START | KEY_TOUCH));
 }
 
 // ---------------------------------------------------------------------------------

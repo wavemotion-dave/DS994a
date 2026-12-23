@@ -40,6 +40,7 @@
 #include "ti99kbd.h"
 #include "alphakbd.h"
 #include "debug.h"
+#include "minimenu.h"
 #include "options.h"
 #include "splash.h"
 #include "screenshot.h"
@@ -822,6 +823,7 @@ void DiskMenu(void)
                 if (myDskFile[0])  // Was a .DSK picked?
                 {
                     disk_mount(disk_drive_select, myDskPath, myDskFile);
+                    MediaInsertDisk(MEDIA_DSK1 + disk_drive_select, myDskPath, myDskFile);
                     DiskMenuShow(true, menuSelection);
                 }
                 else
@@ -832,6 +834,7 @@ void DiskMenu(void)
             if (menuSelection == 1) // UNMOUNT .DSK FILE
             {
                 disk_unmount(disk_drive_select);
+                MediaEject(MEDIA_DSK1 + disk_drive_select);
                 DiskMenuShow(true, menuSelection);
             }
             if (menuSelection == 2) // LIST DISK
@@ -896,80 +899,91 @@ void DiskMenu(void)
 // ------------------------------------------------------------------------
 u8 bKeyClick = 0;
 
-// ------------------------------------------------------------------------
-// Show the Mini Menu - highlight the selected row.
-// ------------------------------------------------------------------------
-u8 mini_menu_items = 0;
-void MiniMenuShow(bool bClearScreen, u8 sel)
+// -------------------------------------------------------------------------
+// The icons on minimenu.png and the action for each. Touch areas are in
+// pixels and include the text label under each icon.
+// -------------------------------------------------------------------------
+static const struct {u8 x1, y1, x2, y2, meta;} miniIcons[] =
 {
-    mini_menu_items = 0;
-    if (bClearScreen)
-    {
-        DrawCleanBackground();
-    }
+    {  8,  16,  68,  76, META_KEY_SAVESTATE},
+    { 69,  16, 127,  76, META_KEY_LOADSTATE},
+    {128,  16, 187,  76, META_KEY_DISKMENU},
+    {188,  16, 248,  76, META_KEY_QUIT},
+    {  8,  90,  68, 152, META_KEY_HIGHSCORE},
+    { 69,  90, 127, 152, META_KEY_NONE},        // Settings - see MiniMenu()
+    {128,  90, 187, 152, META_KEY_NONE},        // Controller - see MiniMenu()
+    {188,  90, 248, 152, META_KEY_RESET},
+};
 
-    DS_Print(8,7,6,                                           " TI MINI MENU  ");
-    DS_Print(8,9+mini_menu_items,(sel==mini_menu_items)?2:0,  " RESET  SYSTEM ");  mini_menu_items++;
-    DS_Print(8,9+mini_menu_items,(sel==mini_menu_items)?2:0,  " QUIT   GAME   ");  mini_menu_items++;
-    DS_Print(8,9+mini_menu_items,(sel==mini_menu_items)?2:0,  " HIGH   SCORE  ");  mini_menu_items++;
-    DS_Print(8,9+mini_menu_items,(sel==mini_menu_items)?2:0,  " SAVE   STATE  ");  mini_menu_items++;
-    DS_Print(8,9+mini_menu_items,(sel==mini_menu_items)?2:0,  " LOAD   STATE  ");  mini_menu_items++;
-    DS_Print(8,9+mini_menu_items,(sel==mini_menu_items)?2:0,  " DISK   MENU   ");  mini_menu_items++;
-    DS_Print(8,9+mini_menu_items,(sel==mini_menu_items)?2:0,  " EXIT   MENU   ");  mini_menu_items++;
+#define MINI_CONFIG         5
+#define MINI_CONTROLLER     6
+#define MINI_ICONS          8
+
+// Any of these physical buttons will exit the mini menu
+#define MINI_EXIT_KEYS      (KEY_A | KEY_B | KEY_X | KEY_Y | KEY_L | KEY_R | KEY_START | KEY_SELECT | KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT)
+
+static void DrawMiniMenu(void)
+{
+    swiWaitForVBlank();
+    decompress(minimenuTiles, bgGetGfxPtr(bg0b), LZ77Vram);
+    decompress(minimenuMap, (void*) bgGetMapPtr(bg0b), LZ77Vram);
+    dmaCopy((void*) minimenuPal,(void*) BG_PALETTE_SUB,256*2);
+    u16 dmaVal = *(bgGetMapPtr(bg0b)+24*32);
+    dmaFillWords(dmaVal | (dmaVal<<16),(void*) bgGetMapPtr(bg1b),32*24*2);
 }
 
 // -------------------------------------------------------------------------
-// Handle mini-menu interface... Lets the user select things like Save/Load
-// State, High Scores and quitting the current game being played.
+// Handle mini-menu interface... Lets the user touch an icon to do things
+// like Save/Load State, High Scores, game options and controller mapping.
 // --------------------------------------------------------------------------
 u8 MiniMenu(void)
 {
   u8 retVal = META_KEY_NONE;
-  u8 menuSelection = 0;
+  bool bDone = false;
 
   SoundPause();
-  while ((keysCurrent() & (KEY_TOUCH | KEY_LEFT | KEY_RIGHT | KEY_A ))!=0);
+  while ((keysCurrent() & (KEY_TOUCH | MINI_EXIT_KEYS))!=0);
 
-  MiniMenuShow(true, menuSelection);
+  DrawMiniMenu();
 
-  while (true)
+  while (!bDone)
   {
     nds_key = keysCurrent();
-    if (nds_key)
+
+    if (nds_key & MINI_EXIT_KEYS) bDone = true;
+    else if (nds_key & KEY_TOUCH)
     {
-        if (nds_key & KEY_UP)
+        touchPosition touch;
+        touchRead(&touch);
+
+        u8 icon;
+        for (icon = 0; icon < MINI_ICONS; icon++)
         {
-            menuSelection = (menuSelection > 0) ? (menuSelection-1):(mini_menu_items-1);
-            MiniMenuShow(false, menuSelection);
-        }
-        if (nds_key & KEY_DOWN)
-        {
-            menuSelection = (menuSelection+1) % mini_menu_items;
-            MiniMenuShow(false, menuSelection);
-        }
-        if (nds_key & KEY_A)
-        {
-            if      (menuSelection == 0) retVal = META_KEY_RESET;
-            else if (menuSelection == 1) retVal = META_KEY_QUIT;
-            else if (menuSelection == 2) retVal = META_KEY_HIGHSCORE;
-            else if (menuSelection == 3) retVal = META_KEY_SAVESTATE;
-            else if (menuSelection == 4) retVal = META_KEY_LOADSTATE;
-            else if (menuSelection == 5) retVal = META_KEY_DISKMENU;
-            else retVal = META_KEY_NONE;
-            break;
-        }
-        if (nds_key & KEY_B)
-        {
-            retVal = META_KEY_NONE;
-            break;
+            if ((touch.px >= miniIcons[icon].x1) && (touch.px <= miniIcons[icon].x2) && (touch.py >= miniIcons[icon].y1) && (touch.py <= miniIcons[icon].y2)) break;
         }
 
-        while ((keysCurrent() & (KEY_UP | KEY_DOWN | KEY_A ))!=0);
-        WAITVBL;WAITVBL;
+        // Wait for release so the touch does not carry into the next screen
+        while (keysCurrent() & KEY_TOUCH) WAITVBL;
+
+        if (icon == MINI_CONFIG || icon == MINI_CONTROLLER)
+        {
+            // These two return to this menu when the user is finished with them
+            DrawCleanBackground();
+            if (icon == MINI_CONFIG) tiDSGameOptions();
+            else tiDSChangeKeymap();
+            while (keysCurrent() & (KEY_TOUCH | MINI_EXIT_KEYS)) WAITVBL;
+            DrawMiniMenu();
+        }
+        else if (icon < MINI_ICONS)
+        {
+            retVal = miniIcons[icon].meta;
+            bDone = true;
+        }
     }
+    WAITVBL;
   }
 
-  while ((keysCurrent() & (KEY_UP | KEY_DOWN | KEY_A ))!=0);
+  while ((keysCurrent() & (KEY_TOUCH | MINI_EXIT_KEYS))!=0);
   WAITVBL;WAITVBL;
 
   InitBottomScreen();  // Could be generic or overlay...
