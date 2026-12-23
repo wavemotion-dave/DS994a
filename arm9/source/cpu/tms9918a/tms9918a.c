@@ -43,6 +43,7 @@
 *
 ******************************************************************************/
 #include <nds.h>
+#include "../../tms5200.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -789,6 +790,9 @@ ITCM_CODE byte Loop9918(void)
   {
       processDirectAudio();
   }
+
+  // Run the speech synth on emulated time
+  tms5200_scanline(tms_num_lines * (myConfig.isPAL ? 50:60));
 
   /* No IRQ yet */
   bIRQ=0;

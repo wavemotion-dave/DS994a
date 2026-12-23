@@ -29,6 +29,7 @@
 #include "disk.h"
 #include "pcode.h"
 #include "speech.h"
+#include "tms5200.h"
 
 #define TI_SAVE_VER   0x000B        // Change this if the basic format of the .sav file changes. Invalidates older .sav files.
 
@@ -331,6 +332,7 @@ void TI99LoadState()
 
             // Load Speech Synth state...
             if (uNbO) uNbO = fread(&Speech, sizeof(Speech),1, handle);
+            tms5200_reset();    // Any phrase in progress is not saved
             
             // Load high-level DISK stuff...
             if (uNbO) uNbO = fread(TICC_REG,  sizeof(TICC_REG),1, handle); 

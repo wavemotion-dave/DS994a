@@ -18,17 +18,15 @@ enum SPEECH_STATE
     SS_READDATA,
 };
 
+// This goes into the .sav file - kept at 16 bytes so older save states still load
 typedef struct
 {
     u8  speechState;
     u8  speechData;
-    u8  speechStatus;
-    u8  speechDampen;
-    u16 speechAddress;
-    u16 reserved;
-    
-    u32 speechData32;
-    u32 prevData32;
+    u8  nibble;             // Load Address nibble count
+    u8  spare;
+    u32 speechAddress;
+    u32 reserved[2];
 } Speech_t;
 
 extern Speech_t Speech;
@@ -36,5 +34,6 @@ extern Speech_t Speech;
 extern void SpeechDataWrite(u8 data);
 extern u8   SpeechDataRead(void);
 extern void SpeechInit(void);
+extern void SpeechLoadROM(void);
 
 #endif

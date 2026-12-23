@@ -1,20 +1,20 @@
 # DS99/4a
 DS994a is a Texas Instruments TI99/4a Emulator for the DS/DSi/XL/LL
 
-To run requires the TI BIOS ROMS in the /roms/bios or /roms/ti99 directory.
+Running it requires the TI BIOS ROMs in the /roms/bios or /roms/ti99 directory.
 See BIOS files further down for the ones you need.
 
 ![TI99/4a Screen](png/ti.bmp)
 
 # Donations Welcome (but never required!)
 
-These hobby emulators have been a labor of love. An embarassing amount of development time has gone into it as I've strived to provide an enjoyable retro experience on the DS handheld. It's free to use and always will be, however if you feel inclined to buy me a virtual coffee for the effort, that would be beyond amazing!
+These hobby emulators have been a labor of love. An embarrassing amount of development time has gone into it as I've strived to provide an enjoyable retro experience on the DS handheld. It's free to use and always will be, however if you feel inclined to buy me a virtual coffee for the effort, that would be beyond amazing!
 
 [<img src="https://github.com/user-attachments/assets/ab67686c-2168-46a3-b39f-77b5f5fef5d0">](https://ko-fi.com/wavemotiondave)
 
 Features :
 -----------------------
-* Games and programs run at or near full speed across the spectrum of DS hardware (though the emulator targets the DSi / XL for optmium performance)
+* Games and programs run at or near full speed across the spectrum of DS hardware (though the emulator targets the DSi / XL for optimum performance)
 * Cart loads up to 8192K (8MB) on the DSi and 512K on the DS using standard TI99 bankswitching (+40K of GROM beyond the 24K Console GROM)
 * Mixed mode C/D/G/8/9 files supported as well as the MESS/MAME .RPK (Rom PacKs) format
 * 32K RAM Expansion built-into the base console emulation
@@ -24,11 +24,11 @@ Features :
 * High score saving for up to 10 scores per game
 * Full mapping of any of the 12 DS keys to any combination of TI Joysticks/Keyboard
 * Virtual TI-99/4A keyboard with classic stylings just the way you remember it
-* Disk Support for DSK1, DSK2 and DSK3 up to 360K each using the standard TI Disk Controller (you need 994adisk.bin - see BIOS files below)
+* Disk Support for DSK1, DSK2 and DSK3 up to 360K each using the standard TI Disk Controller (you need 994aDISK.bin - see BIOS files below)
 * p-code card emulation supported 
 * Favorites system to mark games as 'like' (yellow heart) or 'love' (red heart).
 * True-Sync reduces video output tearing when playing NTSC games at 60Hz
-* The TI Speech Synth is not fully emulated - but there are built-in speech samples for the following games: Parsec, Alpiner, Moonmine, Buck Rogers, Star Trek, MASH, Bigfoot, Superfly, Microsurgeon, Fathom, Sewermania, and Borzork.
+* TI Speech Synthesizer emulation (TMS5200). Games which supply their own speech data (Speak External) work out of the box. Speech from the synthesizer's built-in vocabulary (e.g. CALL SAY) also needs spchrom.bin - see BIOS files below.
 
 Copyright :
 -----------------------
@@ -51,6 +51,35 @@ Tursi's Classic99 emulator - especially in the status bits handling and some
 of the more tricky opcode algorithms so they run correctly. This is used with permission 
 and with great thanks!
 
+The TMS5200 speech core (tms5200.c and its tables) is derived from MAME and is covered by the BSD 3-Clause license below, not by the terms in the following paragraph.
+
+```
+Copyright (c) Frank Palazzolo, Aaron Giles, Jonathan Gevaryahu, Raphael Nabet, Couriersud, Michael Zapf
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice, this
+   list of conditions and the following disclaimer in the documentation and/or
+   other materials provided with the distribution.
+3. Neither the name of the copyright holder nor the names of its contributors may
+   be used to endorse or promote products derived from this software without
+   specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
 For the rest of the code: as long as there is no commercial use (i.e. no profit is made),
 copying and distribution of this emulator, its source code and associated readme files, with 
 or without modification, are permitted in any medium without royalty provided this copyright
@@ -60,21 +89,25 @@ The DS99 emulator is offered as-is, without any warranty.
 
 Credits :
 -----------------------
-* Thanks to Alekmaul who provided the original Coleco emulator framework of which this is based.
-* Thanks to Flubba for the SN76496 sound core (virtually the same as the TI9919 sound chip).
+* Thanks to Alekmaul who provided the original Coleco emulator framework on which this is based.
+* Thanks to FluBBa (Fredrik Ahlström) for the SN76496 sound core (virtually the same as the TI9919 sound chip).
 * Thanks to Marat Fayzullin (ColEM) for the TI9918A video driver.
-* Thanks to Tursi (harmlesslion) for Classic99 and letting me use some of the disk and CPU core code plus some helpful consults.
+* Thanks to Tursi (Mike Brent, HarmlessLion) for Classic99 and letting me use some of the disk and CPU core code plus some helpful consults.
 * Thanks to Pete Eberlein for his help debugging and some great ideas and a bit of code from his upcoming BuLWiP emulator.
+* Thanks to the MAME team for the TMS5200 speech emulation this one follows, and its chip tables: Frank Palazzolo, Aaron Giles, Jonathan Gevaryahu (Lord Nightmare), Raphael Nabet, Couriersud and Michael Zapf, with help from Neill Corlett and Jarek Burczynski, and chip decaps by digshadow.
+* Thanks to Thierry Nouspikel for the TI-99/4A Tech Pages, a superb reference for the speech synthesizer hardware.
+* Thanks to Sami Vaarala (lowzip), Yoran Heling (yxml) and Marco Paland (printf) for their libraries.
 * Thanks to ti99iuc over on AtariAge for the original DS99/4a logo and to StephenJ for the updated 2.0 logo.
 * Thanks to Darryl Hirschler for the TI99 Keyboard Graphics.
+* Thanks to the devkitPro team for devkitARM, libnds and Maxmod.
 * Thanks to the 99ers over on the AtariAge site for their help in grokking memory layouts and banking schemes as well as testing and providing feedback.
 
 Installation :
 -----------------------
-* To run this on your DS or DSi (or 2DS/3DS) requires that you have the ability to launch homebrews. For the older DS units, this is usually accomplished via a FlashCart such as the R4 or one of the many clones. These tend to run about US$25. If you have a DSi or above, you can soft-mod your unit and run something like Twilight Menu++ or Unlaunch which will run homebrew software on the DS. The DSi has a convienent SD card slot on the side that saw very little use back in the day but is a great way to enjoy homebrews. See https://dsi.cfw.guide/ to get started on how to soft-mod your unit.
+* To run this on your DS or DSi (or 2DS/3DS) requires that you have the ability to launch homebrews. For the older DS units, this is usually accomplished via a FlashCart such as the R4 or one of the many clones. These tend to run about US$25. If you have a DSi or above, you can soft-mod your unit and run something like Twilight Menu++ or Unlaunch which will run homebrew software on the DS. The DSi has a convenient SD card slot on the side that saw very little use back in the day but is a great way to enjoy homebrews. See https://dsi.cfw.guide/ to get started on how to soft-mod your unit.
 * You will need the two console BIOS files as described below. Place both .bin BIOS files into /roms/bios (you can just make the directory on your SD card).
 * You will also need the emulator itself. You can get this from the GitHub page - the only file you need here is DS994a.nds (the .nds is a executable file). You can put this anywhere - most people put the .nds file into the root of the SD card.
-* If you want to play disk based games (Adventure, Tunnels of Doom, etc) you will need 994adisk.bin (often just named disk.bin but you need to rename it and put it into /roms/bios).
+* If you want to play disk based games (Adventure, Tunnels of Doom, etc) you will need 994aDISK.bin (often just named disk.bin but you need to rename it and put it into /roms/bios).
 * You will need games to play... right now the emulator supports C/D/G files plus '8' non-inverted files and '9' inverted files. Basically just try loading a file to see if it works... the ROMs should have a .bin extension. 
 * Recommend you put your game ROMs into /roms/ti99 as the emulator will default to that directory.
 * Recommend you put any disk files needed in a directory easily accessible (near) where you store your rom files so it's a faster navigation.
@@ -88,11 +121,13 @@ Here are the BIOS file CRC32 hashes I'm using with all of my testing - seek thes
 * de1f2e25	994aDISK.bin (8K)  [a CRC of 8f7df93f is also acceptable] - for .DSK support
 ```
 
+Optional: spchrom.bin (32K) is the speech synthesizer ROM. It is only needed for speech from the built-in vocabulary. Place it in /roms/bios or /roms/ti99.
+
 BIOS files should be placed in either /roms/bios (recommended - that's where the cool kids keep them) or /roms/ti99 or they can be put in the same directory as your game ROMs. Do not ask me for BIOS files - you will be ignored.
 
 Known Issues :
 -----------------------
-* TI Speech Module is not fully supported. Games that rely on the module will still play fine - and many of the classic games have speech samples built into the emulator and will play and sound just as you remember them (e.g. Alpiner, Parsec, Moonmine, etc)
+* TI Speech: the Read-and-Branch command is not yet supported, and speech from the built-in vocabulary is silent without spchrom.bin. A phrase in progress is not kept in save states.
 * MBX-only games (Championship Baseball, I'm Hiding and Terry's Turtle Adventures) will not run as the full MBX system is not emulated (other MBX-optional titles with 1K of RAM work fine: e.g. Bigfoot, Superfly, etc).
 * Super Cart RAM (mapped in at >6000) works fine but is not persisted (i.e. it's not "battery backed"). However, if you Save/Restore state, that RAM will be preserved/restored.
 * Save/Restore state will not save the mounted state of the disk drives... so before you restore a game that uses disk access, be sure to mount any disks you need.
@@ -101,7 +136,7 @@ File Types Supported :
 -----------------------
 DS994a supports the following file types:
 * Files whose base filename ends in C/D/G files also known as 'mixed mode'. If there is a 'D' file, it must be exactly 8K. C is the main binary and G is the GROM binary. If a C/D/G file is detected, only the C (or G if it's GROM-only) will be shown in the file listing.
-* Files whose base filename ends in '9' or '3' are considered "inverted" files and the banks will be swapped appopriately.
+* Files whose base filename ends in '9' or '3' are considered "inverted" files and the banks will be swapped appropriately.
 * Files whose base filename ends in '0' is considered a system GROM and can be used to replace the standard console GROMs (e.g. Son of Board).
 * All other files are considered '8' files which is non-inverted banking up to 8192K (8MB) for the DSi and up to 512K for the older DS hardware.
 * There is a limit of 512 ROM files per directory and 256 DSK images per directory. You can have as many directories as you wish.
@@ -165,7 +200,7 @@ Two virtual keyboards are supported... both emulate the look and feel of a real 
 Key Mapping :
 -----------------------
 You can map all 12 of the DS keys (ABXY, D-Pad, Start, Select, Left/Right Shoulder Buttons) to any TI key (Joystick 1, Joystick 2 or Keyboard Key). 
-By default the shoulder buttons are used for FCTN and SHIFT which is convienent as there are many games that require the Function keys. You can also press the X key to toggle P1, P2 and Keyboard Game mapping while in the "Configure Keys" area.
+By default the shoulder buttons are used for FCTN and SHIFT which is convenient as there are many games that require the Function keys. You can also press the X key to toggle P1, P2 and Keyboard Game mapping while in the "Configure Keys" area.
 
 ![Key Map Screen](png/keymaps.bmp)
 
@@ -177,11 +212,11 @@ Memory/System Configurations :
 -----------------------
 By default each game is configured to run on a 32K expanded system which runs 99% of all TI99/4a games. The SAMS support must be enabled on a per-game basis (you can also set to have the SAMS support enabled globally). Be aware - the SAMS handling does require a more accurate emulation core and will slow down the emulation by almost 15%.  That's fine for the DSi (or better) with the 2X CPU speed but my recommendation is to use the default 32K expanded system for virtually all games and only enable the SAMS support for the few things that need it.
 
-To complicate things further, there is also a setting for Mini-Memory (4K of RAM mapped at 7000h) and SuperCart (8K or 32K of RAM mapped at 6000h to 7FFFh).  There are a few games that need this extra 8K of memory to operate (mostly a few of the complex Infocom games).  Those games are often identified with a _SC at the end of the filename. To use those games, you would load with the Editor-Assembler (EA) module and change the Cart Type to 'Super Cart'. Since the EA cart loads into GROM space, it can allocate that extra 8K of RAM for use by the program. You would then load your program requriing SuperCart memory via EA option '5' and specifying DSK1.FILENAME
+To complicate things further, there is also a setting for Mini-Memory (4K of RAM mapped at 7000h) and SuperCart (8K or 32K of RAM mapped at 6000h to 7FFFh).  There are a few games that need this extra 8K of memory to operate (mostly a few of the complex Infocom games).  Those games are often identified with a _SC at the end of the filename. To use those games, you would load with the Editor-Assembler (EA) module and change the Cart Type to 'Super Cart'. Since the EA cart loads into GROM space, it can allocate that extra 8K of RAM for use by the program. You would then load your program requiring SuperCart memory via EA option '5' and specifying DSK1.FILENAME
 
 How do I play Adventure or Tunnels of Doom? :
 -----------------------
-Some of the most well-remembered games on the TI99/4a were the Scott Adam's Adventure Games and my personal favorite: Tunnels of Doom (an early dungeon crawler that probably has more to do with my wanting a TI99/4a emulator on my DS than anything). To play these games requires that the 'database' for each game is loaded from somewhere. Back in the day, we loaded via Cassette. But for DS99/4a we don't have analog cassette support so you'll have to load from Disk. To do so:
+Some of the most well-remembered games on the TI99/4a were the Scott Adams Adventure Games and my personal favorite: Tunnels of Doom (an early dungeon crawler that probably has more to do with my wanting a TI99/4a emulator on my DS than anything). To play these games requires that the 'database' for each game is loaded from somewhere. Back in the day, we loaded via Cassette. But for DS99/4a we don't have analog cassette support so you'll have to load from Disk. To do so:
 * You will need the 994aDISK.bin as mentioned in the BIOS files section above.
 * You will need the cartridge files for the game (AdventureG.bin or TunnelsG.bin or similar)
 * You will need the disk (.DSK) image for the game you want to play
@@ -204,11 +239,11 @@ In 2020 a new C-RPG was released for the TI99/4a called Realms of Antiquity. A l
 
 How do I play Frogger? :
 -----------------------
-No way to start the game? That's because it utilizes Joystick 2 unlike most every other game. Before the game starts, go into Controller Settings and press the X button to toggle form P1 controls to P2 controls. Save those controls out - the game should work fine. Star Trek similarly uses P2 controls and you'll want to map a few other keys for Photon Torpedos and Warp to various DS keys for maximum play-ability. If you're using a standard ROM for Frogger, the emulator should auto-set this by default.
+No way to start the game? That's because it utilizes Joystick 2 unlike most every other game. Before the game starts, go into Controller Settings and press the X button to toggle from P1 controls to P2 controls. Save those controls out - the game should work fine. Star Trek similarly uses P2 controls and you'll want to map a few other keys for Photon Torpedoes and Warp to various DS keys for maximum playability. If you're using a standard ROM for Frogger, the emulator should auto-set this by default.
 
 How do I play Q-Bert? :
 -----------------------
-A few games want you to press diagonals for movement such as Q-Bert. This is a little awkward on the d-pad. I find that re-mapping the keys such that D-PAD UP is Joystick Right, DOWN is Joystick Left, LEFT is Joystick Up and RIGHT is Joystick Down works quite well. This replicates the non-diagnoal use of the controller and mimics the way some other home ports (notably the Colecovision) work. If you're using a standard ROM for Q-Bert, the emulator should auto-set this by default.
+A few games want you to press diagonals for movement such as Q-Bert. This is a little awkward on the d-pad. I find that re-mapping the keys such that D-PAD UP is Joystick Right, DOWN is Joystick Left, LEFT is Joystick Up and RIGHT is Joystick Down works quite well. This replicates the non-diagonal use of the controller and mimics the way some other home ports (notably the Colecovision) work. If you're using a standard ROM for Q-Bert, the emulator should auto-set this by default.
 
 How do I play Bigfoot and other MBX games? :
 -----------------------
@@ -229,7 +264,7 @@ On the DSi using this new mode renders those games really bright and visible.
 The DSi XL/LL has a slower refresh on the LCD and it more closely approximates the old tube TVs... 
 so blend mode is not needed for the XL/LL models.
 
-However! Using blend mode comes at at 15% CPU cost!! The DSi can handle it... the DS-LITE/PHAT might
+However! Using blend mode comes at a 15% CPU cost!! The DSi can handle it... the DS-LITE/PHAT might
 struggle a bit on more complicated games. 
 
 So my recommendation is as follows:
@@ -251,7 +286,7 @@ If you've got the nds libraries above setup correctly it should be a matter of t
 * _make clean_
 * _make_
 
-To build the emulator. The output of this is DS994a.nds with a version as set in the MAKEFILE.
+To build the emulator. The output of this is DS994a.nds with a version as set in the Makefile.
 I use the following standard environment variables that are SET on Ubuntu:
 * DEVKITARM=/opt/devkitpro/devkitARM
 * DEVKITPPC=/opt/devkitpro/devkitPPC
@@ -261,11 +296,15 @@ To create the soundbank.bin and soundbank.h file in the data directory:
 
 mmutil -osoundbank.bin -hsoundbank.h -d *.wav
 
-And then move the soundbank.h file to the arm9/sources directory
+And then move the soundbank.h file to the arm9/source directory
 
 
 Versions :
 -----------------------
+Upcoming:
+* Real TI Speech Synthesizer (TMS5200) emulation replaces the built-in speech samples.
+* Removed unused Wi-Fi code from the ARM7.
+
 V2.9: 16-Feb-2026 by wavemotion-dave
 * Added favorites system - press SELECT when choosing a game to mark it as 'like' or 'love'.
 * Added NTSC True-Sync to provide for a reasonably tear-free video experience by synchronizing the DS LCD refresh with the TI99/4a emulated video output.
@@ -301,7 +340,7 @@ V2.5: 29-Dec-2024 by wavemotion-dave
 * General cleanups and a bit of spit-and-polish across the board.
 
 V2.4: 24-Dec-2024 by wavemotion-dave
-* New Alpha keyboard specifically designed to improve the experience of playing text adventures like the Scott Adam's Adventure series.
+* New Alpha keyboard specifically designed to improve the experience of playing text adventures like the Scott Adams Adventure series.
 * Fixed sound output in Red Baron (engine idle now sounds correct - not the high pitched squeal of previous versions).
 * New Wave Direct sound driver for games like Dragon's Lair Demo and Ghostbusters to render SN-chip "speech" properly.
 * Improved pagecru handling to mask the banking within the binary size (e.g. 4 banks for 32K carts).

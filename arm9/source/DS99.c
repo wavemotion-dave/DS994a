@@ -44,6 +44,7 @@
 #include "splash.h"
 #include "screenshot.h"
 #include "speech.h"
+#include "tms5200.h"
 #include "soundbank.h"
 #include "soundbank_bin.h"
 
@@ -294,6 +295,8 @@ ITCM_CODE mm_word OurSoundMixer(mm_word len, mm_addr dest, mm_stream_formats for
         last_sample = ((s16*)dest)[len*2 - 1];      // And save off the last sample in case we need to mute...
     }
 
+    if (!soundEmuPause) tms5200_mix((s16*)dest, len);    // Add in any TI speech
+
     return  len;
 }
 
@@ -314,120 +317,6 @@ void setupStream(void)
   // --------------------------------------------------------------------------------------
   mmLoadEffect(SFX_KEYCLICK);
   mmLoadEffect(SFX_MUS_INTRO);
-  mmLoadEffect(SFX_PRESS_FIRE);
-  mmLoadEffect(SFX_ADVANCING);
-  mmLoadEffect(SFX_GOODSHOT);
-  mmLoadEffect(SFX_ATTACKING);
-  mmLoadEffect(SFX_ASTEROID);
-  mmLoadEffect(SFX_DESTROYED);
-  mmLoadEffect(SFX_COUNTDOWN);
-  mmLoadEffect(SFX_5);
-  mmLoadEffect(SFX_4);
-  mmLoadEffect(SFX_3);
-  mmLoadEffect(SFX_2);
-  mmLoadEffect(SFX_1);
-  mmLoadEffect(SFX_BEWARE);
-  mmLoadEffect(SFX_LOOKOUT);
-  mmLoadEffect(SFX_WATCHOUT);
-  mmLoadEffect(SFX_UH);
-  mmLoadEffect(SFX_OOOOH);
-  mmLoadEffect(SFX_OHNO);
-  mmLoadEffect(SFX_YIKES);
-  mmLoadEffect(SFX_OUCH);
-  mmLoadEffect(SFX_OOPS);
-  mmLoadEffect(SFX_ONWARD);
-  mmLoadEffect(SFX_GOAGAIN);
-  mmLoadEffect(SFX_YUCK);
-  mmLoadEffect(SFX_MONSTERDAMAGEDSHIP);
-  mmLoadEffect(SFX_LASEROVERHEAT);
-  mmLoadEffect(SFX_UNKNOWNOBJECT);
-  mmLoadEffect(SFX_ZYGAPPROACH);
-  mmLoadEffect(SFX_CREWLOST);
-  mmLoadEffect(SFX_ZYGNEVERGET);
-  mmLoadEffect(SFX_ZYGHAHA);
-  mmLoadEffect(SFX_WATERAHEAD);
-  mmLoadEffect(SFX_MONSTERATTACKEDCREW);
-  mmLoadEffect(SFX_MONSTERDESTROYED);
-  mmLoadEffect(SFX_GOODSHOTCAPTAIN);
-  mmLoadEffect(SFX_WAYTOGOCAP);
-  mmLoadEffect(SFX_DUCK);
-  mmLoadEffect(SFX_MEANTO);
-  mmLoadEffect(SFX_SPORT);
-  mmLoadEffect(SFX_THANITLOOKS);
-  mmLoadEffect(SFX_WALKEDINTO);
-  mmLoadEffect(SFX_HELP);
-  mmLoadEffect(SFX_ANYKEYTOGO);
-  mmLoadEffect(SFX_GETTINGTIRED);
-  mmLoadEffect(SFX_GAMEOVER);
-  mmLoadEffect(SFX_BETTERLUCK);
-  mmLoadEffect(SFX_ADVANCELEVEL);
-  mmLoadEffect(SFX_CONTINUEGAME);
-  mmLoadEffect(SFX_COOLANTLOW);
-  mmLoadEffect(SFX_OUTOFWATER);
-  mmLoadEffect(SFX_CONGRATSCAP);
-  mmLoadEffect(SFX_LASERONTARGET);
-  mmLoadEffect(SFX_NICESHOOTING);
-  mmLoadEffect(SFX_GREATSHOT);
-  mmLoadEffect(SFX_EXTRASHIP);
-  mmLoadEffect(SFX_WARNINGFUEL);
-  mmLoadEffect(SFX_SORRYFUEL);
-  mmLoadEffect(SFX_MOONADVANCE);
-  mmLoadEffect(SFX_EXTRACREW);
-  mmLoadEffect(SFX_BONUSPOINTS);
-  mmLoadEffect(SFX_BIG_GETYOU);
-  mmLoadEffect(SFX_BIG_FALL);
-  mmLoadEffect(SFX_BIG_ROAR);
-  mmLoadEffect(SFX_BIG_CAW);
-  mmLoadEffect(SFX_BIG_GOTYOU);
-  mmLoadEffect(SFX_WELCOMEABOARD);
-  mmLoadEffect(SFX_AVOIDMINES);
-  mmLoadEffect(SFX_DAMAGEREPAIRED);
-  mmLoadEffect(SFX_EXCELLENTMANUVER);
-  mmLoadEffect(SFX_OHYES_SF);
-  mmLoadEffect(SFX_OHNO_SF);
-  mmLoadEffect(SFX_WHEREFLY_SF);
-  mmLoadEffect(SFX_NEVERTRUST_SF);
-  mmLoadEffect(SFX_GETIT_SF);
-  mmLoadEffect(SFX_PATIENTREADY);
-  mmLoadEffect(SFX_VIRUS);
-  mmLoadEffect(SFX_DRLAVINE);
-  mmLoadEffect(SFX_CONDITIONCRITICAL);
-  mmLoadEffect(SFX_POWERLOW);
-  mmLoadEffect(SFX_ENTERINGLUNG);
-  mmLoadEffect(SFX_ENTERINGHEART);
-  mmLoadEffect(SFX_ENTERINGKIDNEY);
-  mmLoadEffect(SFX_ENTERINGSPLEEN);
-  mmLoadEffect(SFX_GOFORTH);
-  mmLoadEffect(SFX_EVILOCTOPUS);
-  mmLoadEffect(SFX_ATTENDENERGY);
-  mmLoadEffect(SFX_VOLCANICBLAST);
-  mmLoadEffect(SFX_FREEME);
-  mmLoadEffect(SFX_SEAHORSE);
-  mmLoadEffect(SFX_TRIUMPTHED);
-  mmLoadEffect(SFX_AVOIDPOSTS);
-  mmLoadEffect(SFX_WATCHHOPPERS);
-  mmLoadEffect(SFX_ALIENSAPPROACH);
-  mmLoadEffect(SFX_BZK_KILLED);
-  mmLoadEffect(SFX_BZK_CHICKEN);
-  mmLoadEffect(SFX_BZK_ESCAPE);
-  mmLoadEffect(SFX_BZK_INTRUDERALERT);
-  mmLoadEffect(SFX_BZK_ATTACKHUMANOID);
-  mmLoadEffect(SFX_WELCOMEKOREA);
-  mmLoadEffect(SFX_ATTENTIONALL);
-  mmLoadEffect(SFX_CHOPPERS);
-  mmLoadEffect(SFX_REPORTSURGERY);
-  mmLoadEffect(SFX_OVERHERE);
-  mmLoadEffect(SFX_MEDIC);
-  mmLoadEffect(SFX_SURGERYOOPS);
-  mmLoadEffect(SFX_BUTTERFINGERS);
-  mmLoadEffect(SFX_IGIVEUP);
-  mmLoadEffect(SFX_YOUREOKAY);
-  mmLoadEffect(SFX_NEXT);
-  mmLoadEffect(SFX_THANKSDOC);
-  mmLoadEffect(SFX_ANALIGATOR);
-  mmLoadEffect(SFX_DEFUSEBOMB);
-  mmLoadEffect(SFX_FINDTHEBOMB);
-  mmLoadEffect(SFX_FOUNDTHEBOMB);
   mmLoadEffect(SFX_FLOPPY);
 
   //----------------------------------------------------------------
@@ -2125,7 +2014,6 @@ void irqVBlank(void)
 {
  // Manage time
   vusCptVBL++;
-  if (Speech.speechDampen) Speech.speechDampen--;
 }
 
 // -------------------------------------------------------------------------------------------
@@ -2158,6 +2046,7 @@ void LoadBIOSFiles(void)
     // Grab chunks of the DS/DSi Video RAM for CPU use
     // ------------------------------------------------
     StealVideoRAM();
+    SpeechLoadROM();
 
     // ------------------------------------------------------------------------
     // Find the main console ROM which is 8K in size... load this into cache.

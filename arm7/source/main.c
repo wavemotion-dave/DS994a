@@ -28,17 +28,9 @@
 
 ---------------------------------------------------------------------------------*/
 #include <nds.h>
-#include <dswifi7.h>
 #include <maxmod7.h>
 
 extern void mmInstall( int fifo_channel );
-
-//---------------------------------------------------------------------------------
-void VblankHandler(void) {
-//---------------------------------------------------------------------------------
-	Wifi_Update();
-}
-
 
 //---------------------------------------------------------------------------------
 void VcountHandler() {
@@ -71,14 +63,11 @@ int main() {
 
 	SetYtrigger(80);
 
-	installWifiFIFO();
-
 	installSystemFIFO();
 
 	irqSet(IRQ_VCOUNT, VcountHandler);
-	irqSet(IRQ_VBLANK, VblankHandler);
 
-	irqEnable( IRQ_VBLANK | IRQ_VCOUNT | IRQ_NETWORK);
+	irqEnable( IRQ_VBLANK | IRQ_VCOUNT);
 	
 	setPowerButtonCB(powerButtonCB);   
 
