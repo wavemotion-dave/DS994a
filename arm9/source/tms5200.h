@@ -7,7 +7,8 @@
 
 #include <nds.h>
 
-#define SPEECH_ROM_SIZE   0x8000
+#define SPEECH_ROM_SIZE     0x8000      // 32K Speech Binary
+#define TMS5200_STATE_SIZE  320         // A bit more than we need but some expansion room
 
 extern u8 SpeechROM[SPEECH_ROM_SIZE];
 
@@ -39,5 +40,7 @@ extern u8   tms5200_talking(void);
 extern u32  tms5200_address(void);
 extern void tms5200_scanline(u32 lines_per_sec);
 extern void tms5200_mix(s16 *stereo, int frames);
+extern void tms5200_save_state(void *buffer);
+extern void tms5200_restore_state(void *buffer);
 
 #endif

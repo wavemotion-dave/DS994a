@@ -124,8 +124,8 @@ void SAMS_Initialize(void)
     }
     else
     {
-        theSAMS.numBanks = 128; // On DSLite:  128 * 4K = 512K is the best we can support...
-        MAX_CART_SIZE = ((myConfig.machineType != MACH_TYPE_NORMAL32K ? 256:512) * 1024);  // If we are DS-Lite/Phat, we reduce the size of the cart to support larger SAMS
+        theSAMS.numBanks = 256; // On DSLite:  256 * 4K = 1024K is the best we can support for SAMS
+        MAX_CART_SIZE = ((myConfig.machineType != MACH_TYPE_NORMAL32K ? 512:1024) * 1024);  // If we are DS-Lite/Phat, we reduce the size of the cart to support larger SAMS
     }
 
     // For each bank... set the default memory banking pointers

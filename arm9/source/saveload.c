@@ -26,17 +26,19 @@
 #include "DS99mngt.h"
 #include "DS99_utils.h"
 #include "SAMS.h"
+#include "tms5200.h"
 #include "disk.h"
 #include "pcode.h"
 #include "speech.h"
 #include "tms5200.h"
 
-#define TI_SAVE_VER   0x000B        // Change this if the basic format of the .sav file changes. Invalidates older .sav files.
+#define TI_SAVE_VER   0x000C        // Change this if the basic format of the .sav file changes. Invalidates older .sav files.
 
 /*********************************************************************************
  * Save the current state - save everything we need to a single .sav file.
  ********************************************************************************/
 u8  spare[512] = {0x00};    // We keep some spare bytes so we can use them in the future without changing the structure
+
 static char szFile[160];
 extern char tmpBuf[];
 void TI99SaveState() 
@@ -166,7 +168,7 @@ void TI99SaveState()
     if (uNbO) uNbO = fwrite(&pcode_gromWriteLoHi,   sizeof(pcode_gromWriteLoHi),1, handle); 
     if (uNbO) uNbO = fwrite(&pcode_gromReadLoHi,    sizeof(pcode_gromReadLoHi),1, handle); 
     if (uNbO) uNbO = fwrite(&pcode_gromAddress,     sizeof(pcode_gromAddress),1, handle); 
-
+    
     // Some spare memory we can eat into...
     if (uNbO) uNbO = fwrite(&spare, 512,1, handle); 
     
@@ -345,7 +347,7 @@ void TI99LoadState()
             // If the disk drive DSR was installed... put it back into the peripheral memory
             if (bDiskDeviceInstalled)
             {
-                memcpy(&MemCPU[0x4000], DISK_DSR, 0x2000);
+                ARM9_MemCopy(&MemCPU[0x4000], DISK_DSR, 0x2000);
             }
 
             // Some p-code state vars...

@@ -138,13 +138,13 @@ void disk_cru_write(u16 address, u8 data)
             if (data)
             {
                 // The Disk Controller DSR is visible
-                memcpy(&MemCPU[0x4000], DISK_DSR, 0x2000);
+                ARM9_MemCopy(&MemCPU[0x4000], DISK_DSR, 0x2000);
                 MemType[0x5ff0>>4] = MF_DISK;     // Disk Control registers ARE visible
             }
             else
             {
                 // The Disk Controller DSR is not visible
-                memset(&MemCPU[0x4000], 0xFF, 0x2000);
+                ARM9_MemFill32(&MemCPU[0x4000], 0xFF, 0x2000);
                 MemType[0x5ff0>>4] = MF_PERIF;     // Disk Control registers NOT visible
             }
             break;

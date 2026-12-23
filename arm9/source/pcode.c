@@ -79,8 +79,8 @@ void pcode_cru_write(u16 address, u8 data)
         if (data)
         {
             // The P-Code DSR is visible
-            memcpy(&MemCPU[0x4000], MemCART, 0x1000);                                       // This is the fixed 4K bank 
-            memcpy(&MemCPU[0x5000], MemCART + (0x1000 + (0x1000 * pcode_bank)), 0x1000);    // Make sure the right 4K bank is in place
+            ARM9_MemCopy(&MemCPU[0x4000], MemCART, 0x1000);                                       // This is the fixed 4K bank 
+            ARM9_MemCopy(&MemCPU[0x5000], MemCART + (0x1000 + (0x1000 * pcode_bank)), 0x1000);    // Make sure the right 4K bank is in place
             MemType[0x5BFC>>4] = MF_PCODE;
             MemType[0x5FFC>>4] = MF_PCODE;
             pcode_visible = 1;
@@ -88,7 +88,7 @@ void pcode_cru_write(u16 address, u8 data)
         else
         {
             // The P-Code DSR is not visible
-            memset(&MemCPU[0x4000], 0xFF, 0x2000);
+            ARM9_MemFill32(&MemCPU[0x4000], 0xFF, 0x2000);
             MemType[0x5BFC>>4] = MF_PERIF;
             MemType[0x5FFC>>4] = MF_PERIF;
             pcode_visible = 0;
@@ -100,7 +100,7 @@ void pcode_cru_write(u16 address, u8 data)
         pcode_bank = (data & 1);
         if (pcode_visible)
         {
-            memcpy(&MemCPU[0x5000], MemCART + (0x1000 + (0x1000 * pcode_bank)), 0x1000);    // Make sure the right 4K bank is in place
+            ARM9_MemCopy(&MemCPU[0x5000], MemCART + (0x1000 + (0x1000 * pcode_bank)), 0x1000);    // Make sure the right 4K bank is in place
         }
     }
 }

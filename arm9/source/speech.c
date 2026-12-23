@@ -39,7 +39,10 @@ void SpeechLoadROM(void)
         fread(SpeechROM, 1, sizeof(SpeechROM), fp);
         fclose(fp);
     }
-    else memcpy(SpeechROM, DummySpeechROM, sizeof(DummySpeechROM));
+    else 
+    {
+        memcpy(SpeechROM, DummySpeechROM, sizeof(DummySpeechROM));
+    }
 }
 
 void SpeechDataWrite(u8 data)

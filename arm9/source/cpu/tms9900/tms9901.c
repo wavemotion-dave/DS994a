@@ -132,7 +132,7 @@ ITCM_CODE void TMS9901_WriteCRU(u16 cruAddress, u16 data, u8 num)
         // --------------------------------------------------------------------------------------
         // Check to see if we're in the external peripheral area - this is for Disk DSR and SAMS
         // --------------------------------------------------------------------------------------
-        if (cruAddress & 0xFC00) // At or above CRU base >800?
+        if (cruAddress >= (0x800 >> 1)) // At or above CRU base >800?
         {
             if ((cruAddress & 0xF80) == (0x1100 >> 1))       // Disk support at CRU base >1100
             {
@@ -146,7 +146,7 @@ ITCM_CODE void TMS9901_WriteCRU(u16 cruAddress, u16 data, u8 num)
             {
                 pcode_cru_write(cruAddress, dataBit);
             }
-            else if ((cruAddress & 0xF80) == (0x800 >> 1))   // Cart-based CRU bankswitching at CRU base >800
+            else if ((cruAddress & 0xF70) == (0x800 >> 1))   // Cart-based CRU bankswitching at CRU base >800
             {
                 cart_cru_write(cruAddress, dataBit);
             }
@@ -227,7 +227,7 @@ ITCM_CODE u16 TMS9901_ReadCRU(u16 cruAddress, u8 num)
     {
         u8 bitState = 1;        // Default output to a '1' until proven otherwise below...
         
-        if (cruAddress & 0xFC00)
+        if (cruAddress >= (0x800 >> 1))
         {
             if ((cruAddress & 0xF80) == 0x880)    // Disk support from >880 to >888 (CRU base >1000)
             {

@@ -1514,8 +1514,7 @@ u8 display_options_list(bool bFullDisplay)
     
     if (!isDSiMode())
     {
-        Option_Table[0][5].option[1] = "SAMS 512K";
-        Option_Table[0][5].option_max = 2;
+        Option_Table[0][5].option_max = 2; // We only allow the 32K expansion and the 1MB SAMS 
     }
 
     DS_Print(1,21, 0, (char *)"                              ");
@@ -2187,4 +2186,111 @@ void FadeToColor(unsigned char ucSens, unsigned short ucBG, unsigned char ucScr,
   }
 }
 
+ITCM_CODE void ARM9_MemCopy(void *dst, const void *src, u32 length)
+{
+    u32 *d = (u32 *)dst;
+    const u32 *s = (const u32 *)src;
+
+    asm volatile(
+        "1:                         \n"
+        "cmp    %[len], #32         \n"
+        "blo    2f                  \n"
+
+        "ldmia  %[src]!, {r4-r11}   \n"
+        "stmia  %[dst]!, {r4-r11}   \n"
+
+        "subs   %[len], %[len], #32 \n"
+        "b      1b                  \n"
+
+        "2:                         \n"
+        "cmp    %[len], #4          \n"
+        "blo    3f                  \n"
+
+        "ldr    r4, [%[src]], #4    \n"
+        "str    r4, [%[dst]], #4    \n"
+
+        "subs   %[len], %[len], #4  \n"
+        "b      2b                  \n"
+
+        "3:                         \n"
+        "cmp    %[len], #0          \n"
+        "beq    4f                  \n"
+
+        "5:                         \n"
+        "ldrb   r4, [%[src]], #1    \n"
+        "strb   r4, [%[dst]], #1    \n"
+        "subs   %[len], %[len], #1  \n"
+        "bne    5b                  \n"
+
+        "4:                         \n"
+
+        : [dst] "+r" (d),
+          [src] "+r" (s),
+          [len] "+r" (length)
+
+        :
+        : "r4", "r5", "r6", "r7",
+          "r8", "r9", "r10", "r11",
+          "cc", "memory"
+    );
+}
+
+ITCM_CODE void ARM9_MemFill32(void *dst, u32 value, u32 length)
+{
+    u32 *d = (u32 *)dst;
+
+    asm volatile(
+        // Replicate fill value across eight registers
+        "mov    r5, %[val]          \n"
+        "mov    r6, %[val]          \n"
+        "mov    r7, %[val]          \n"
+        "mov    r8, %[val]          \n"
+        "mov    r9, %[val]          \n"
+        "mov    r10, %[val]         \n"
+        "mov    r11, %[val]         \n"
+
+        "1:                         \n"
+        "cmp    %[len], #32         \n"
+        "blo    2f                  \n"
+
+        "stmia  %[dst]!, {r4-r11}   \n"
+
+        "subs   %[len], %[len], #32 \n"
+        "b      1b                  \n"
+
+        // Remaining complete words
+        "2:                         \n"
+        "cmp    %[len], #4          \n"
+        "blo    3f                  \n"
+
+        "str    r4, [%[dst]], #4    \n"
+
+        "subs   %[len], %[len], #4  \n"
+        "b      2b                  \n"
+
+        // Remaining bytes
+        "3:                         \n"
+        "cmp    %[len], #0          \n"
+        "beq    4f                  \n"
+
+        "5:                         \n"
+        "strb   r4, [%[dst]], #1    \n"
+        "mov    r4, r4, ror #8      \n"
+        "subs   %[len], %[len], #1  \n"
+        "bne    5b                  \n"
+
+        "4:                         \n"
+
+        : [dst] "+r" (d),
+          [len] "+r" (length)
+
+        : [val] "r" (value)
+
+        : "r4", "r5", "r6", "r7",
+          "r8", "r9", "r10", "r11",
+          "cc", "memory"
+    );
+}
+
 // End of file
+

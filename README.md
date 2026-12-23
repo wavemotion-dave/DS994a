@@ -116,12 +116,11 @@ BIOS Files :
 -----------------------
 Here are the BIOS file CRC32 hashes I'm using with all of my testing - seek these out if you want maximum compatibility.
 ```
-* db8f33e5	994aROM.bin (8K)
-* 584b3dca	994aGROM.bin (24K) [a CRC of af5c2449 is also acceptable]
-* de1f2e25	994aDISK.bin (8K)  [a CRC of 8f7df93f is also acceptable] - for .DSK support
+* db8f33e5	994aROM.bin  (8K)
+* 584b3dca	994aGROM.bin (24K)  [a CRC of af5c2449 is also acceptable]
+* de1f2e25	994aDISK.bin (8K)   [a CRC of 8f7df93f is also acceptable] - for .DSK support
+* 58b155f7	spchrom.bin  (32K)  Optional for improved speech emulation
 ```
-
-Optional: spchrom.bin (32K) is the speech synthesizer ROM. It is only needed for speech from the built-in vocabulary. Place it in /roms/bios or /roms/ti99.
 
 BIOS files should be placed in either /roms/bios (recommended - that's where the cool kids keep them) or /roms/ti99 or they can be put in the same directory as your game ROMs. Do not ask me for BIOS files - you will be ignored.
 
@@ -304,6 +303,11 @@ Versions :
 Upcoming:
 * Real TI Speech Synthesizer (TMS5200) emulation replaces the built-in speech samples.
 * Removed unused Wi-Fi code from the ARM7.
+* SN sound chip silence is now zero to eliminate pops/clicks and improve mixing with speech synthesis.
+* DS-Lite now supports 1MB cart size max.
+* DS-Lite now supports 1MB of SAMS (if 1MB SAMS enabled, max cart size drops to 512K).
+* Fixed cart-based CRU banking - allows those odd Databiotics carts to run.
+* Optimized and improved many aspects under the hood as time permitted...
 
 V2.9: 16-Feb-2026 by wavemotion-dave
 * Added favorites system - press SELECT when choosing a game to mark it as 'like' or 'love'.

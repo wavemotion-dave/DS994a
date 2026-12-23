@@ -120,7 +120,7 @@ extern void tiDSChangeOptions(void);
 extern void DrawCleanBackground(void);
 
 extern void DS_Print(int iX,int iY,int iScr,char *szMessage);
-extern unsigned int crc32 (unsigned int crc, const unsigned char *buf, unsigned int len);
+extern unsigned int crc32(unsigned int crc, const unsigned char *buf, unsigned int len);
 
 extern void TILoadDiskFile(void);
 
@@ -133,5 +133,7 @@ extern void MapSTSOS(void);
 extern void MapPlayer2(void);
 
 extern void LoadFavorites(void);
+extern void ARM9_MemCopy(void *dst, const void *src, u32 length);
+extern void ARM9_MemFill32(void *dst, u32 value, u32 length);
 
 #endif

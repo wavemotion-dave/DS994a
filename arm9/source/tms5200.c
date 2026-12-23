@@ -13,14 +13,15 @@
 // =====================================================================================
 // TMS5200 emulation for DS994a. Behavior and tables follow the MAME tms5220.cpp core.
 //
-// Portions: license BSD-3-Clause, copyright-holders Frank Palazzolo, Couriersud,
-// Jonathan Gevaryahu (MAME). Redistribution and use in source and binary forms, with
-// or without modification, are permitted provided that: (1) source redistributions
-// keep this notice and the disclaimer; (2) binary redistributions reproduce them in
-// the documentation; (3) the holders' names are not used to endorse derived products
-// without permission. THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED
-// WARRANTIES ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDERS BE LIABLE FOR
-// ANY DAMAGES ARISING FROM THE USE OF THIS SOFTWARE.
+// Portions: license BSD-3-Clause, copyright-holders Frank Palazzolo, Aaron Giles, 
+// Jonathan Gevaryahu, Raphael Nabet, Couriersud and Michael Zapf (MAME).
+// Redistribution and use in source and binary forms, with or without modification,
+// are permitted provided that: (1) source redistributions keep this notice and the
+// disclaimer; (2) binary redistributions reproduce them in the documentation; 
+// (3) the holders' names are not used to endorse derived products without permission.
+// THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES ARE DISCLAIMED.
+// IN NO EVENT SHALL THE COPYRIGHT HOLDERS BE LIABLE FOR ANY DAMAGES ARISING FROM THE
+// USE OF THIS SOFTWARE.
 // =====================================================================================
 #include <nds.h>
 #include <string.h>
@@ -91,7 +92,9 @@ static void StartSpeech(void)
     chip.clock = 100 * 15720;   // First frame about half a frame from now
 }
 
+// ------------------------------------------------------------------------------------
 // Bits are consumed LSB first from each byte, and fields arrive MSB first
+// ------------------------------------------------------------------------------------
 static u32 ReadBits(int n)
 {
     u32 val = 0;
@@ -104,7 +107,8 @@ static u32 ReadBits(int n)
         }
         else if (chip.count) byte = chip.fifo[chip.head];
 
-        val = (val << 1) | ((byte >> chip.bits) & 1);
+        // FIFO bytes are consumed LSB first, spchrom.bin bytes MSB first
+        val = (val << 1) | ((byte >> (chip.external ? chip.bits : 7 - chip.bits)) & 1);
 
         if (++chip.bits == 8)
         {
@@ -185,7 +189,9 @@ u8  tms5200_external(void) {return chip.external;}
 u8  tms5200_talking(void)  {return chip.talking;}
 u32 tms5200_address(void)  {return chip.address;}
 
+// ------------------------------------------------------------------------------------
 // Called every emulated scanline: one frame each 200/8000 seconds of TI time
+// ------------------------------------------------------------------------------------
 void tms5200_scanline(u32 lines_per_sec)
 {
     if (!chip.talking) return;
@@ -329,4 +335,57 @@ void tms5200_mix(s16 *dest, int frames)
         }
         dest += 2;
     }
+}
+
+// ------------------------------------------------------------------------------------
+// Save complete TMS5200 state
+// Caller must ensure the audio mixer and emulation are not running concurrently.
+// SpeechROM is not included (it is assumed to remain loaded).
+// ------------------------------------------------------------------------------------
+void tms5200_save_state(void *buffer)
+{
+    u8 *p = (u8 *)buffer;
+    u32 head = qHead;
+    u32 tail = qTail;
+
+    memcpy(p, &chip, sizeof(chip));
+    p += sizeof(chip);
+
+    memcpy(p, queue, sizeof(queue));
+    p += sizeof(queue);
+
+    memcpy(p, &head, sizeof(head));
+    p += sizeof(head);
+
+    memcpy(p, &tail, sizeof(tail));
+    p += sizeof(tail);
+
+    memcpy(p, &syn, sizeof(syn));
+}
+
+
+// ------------------------------------------------------------------------------------
+// Restore complete TMS5200 state
+// ------------------------------------------------------------------------------------
+void tms5200_restore_state(void *buffer)
+{
+    const u8 *p = (const u8 *)buffer;
+    u32 head, tail;
+
+    memcpy(&chip, p, sizeof(chip));
+    p += sizeof(chip);
+
+    memcpy(queue, p, sizeof(queue));
+    p += sizeof(queue);
+
+    memcpy(&head, p, sizeof(head));
+    p += sizeof(head);
+
+    memcpy(&tail, p, sizeof(tail));
+    p += sizeof(tail);
+
+    qHead = head;
+    qTail = tail;
+
+    memcpy(&syn, p, sizeof(syn));
 }

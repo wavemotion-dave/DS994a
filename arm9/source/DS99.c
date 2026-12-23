@@ -2119,12 +2119,16 @@ void LoadBIOSFiles(void)
 // --------------------------------------------------------------------
 static void StartupMemoryAllocation(void)
 {
-    SharedMemBuffer = malloc(768*1024);   // This is mostly used by the older DS machines for CART and SAMS storage but we steal a bit for DSK3 on the DSi
-    memset(SharedMemBuffer, 0x00, 768*1024);
+    SharedMemBuffer = malloc((1536*1024) + 8);   // This is mostly used by the older DS machines for CART and SAMS storage but we steal a bit for DSK3 on the DSi
+    SharedMemBuffer = (u8 *)(((uintptr_t)SharedMemBuffer + 7) & ~((uintptr_t)7)); // Ensure always a multiple of 8
+    
+    memset(SharedMemBuffer, 0x00, 1536*1024);
     
     if (isDSiMode())
     {
-        SharedMemBufferBig = malloc(10 * 1024 * 1024);  // A full 10MB of big buffer for CART/SAMS use
+        SharedMemBufferBig = malloc((10 * 1024 * 1024) + 8);
+        SharedMemBufferBig = (u8 *)(((uintptr_t)SharedMemBufferBig + 7) & ~((uintptr_t)7)); // Ensure always a multiple of 8
+        
         MAX_CART_SIZE = (u32)(8192 * 1024);             // 8MB (8192K) Max Cart for DSi
         MemCART = SharedMemBufferBig;                   // Set the Cart memory to this large buffer
         MemSAMS = SharedMemBufferBig+MAX_CART_SIZE;     // And SAMS is always the back-end of this buffer
@@ -2137,9 +2141,9 @@ static void StartupMemoryAllocation(void)
         // SAMS is enabled, we drop the Cartridge max size to 256K and enable a 512K SAMS which
         // still allows us to play virtually any SAMS game including Realms of Antiquity!
         // ---------------------------------------------------------------------------------------
-        MemSAMS = SharedMemBuffer + (256 * 1024);       // Set the SAMS memory area. When SAMS is enabled for the DS-Lite/Phat, cart size will drop to 256K
+        MemSAMS = SharedMemBuffer + (512 * 1024);       // Set the SAMS memory area. When SAMS is enabled for the DS-Lite/Phat, cart size will drop to 512K
 
-        MAX_CART_SIZE = (u32)(512 * 1024);              // 512K Max Cart for DS-Lite/Phat (may get adjusted down to 256K if SAMS enabled)
+        MAX_CART_SIZE = (u32)(1024 * 1024);             // 1024K Max Cart for DS-Lite/Phat (may get adjusted down to 512K if SAMS at 1MB is enabled)
         MemCART = SharedMemBuffer;                      // Set the Cartridge Buffer
     }
 }

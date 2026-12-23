@@ -69,7 +69,7 @@ u8      MemGROM[0x10000];           // 64K of GROM Space (the lower 24K will con
 u8      MemType[0x10000>>4] __attribute__((section(".dtcm")));
 
 u8     *MemCART  __attribute__((section(".dtcm")));     // Cart C/D/8/9 memory up to 8MB/512K (DSi vs DS) banked at >6000
-u32     MAX_CART_SIZE = (512*1024);                     // Allow carts up to 512K in size (DSi will bump this to 8MB)
+u32     MAX_CART_SIZE = (1024*1024);                    // Allow carts up to 1024K in size (DSi will bump this to 8MB)
 
 TMS9900 tms9900  __attribute__((section(".dtcm")));  // Put the entire TMS9900 set of registers and helper vars into fast .DTCM RAM on the DS
 
@@ -759,9 +759,9 @@ void cart_cru_write(u16 cruAddress, u8 dataBit)
         cruAddress &= 0x7;
         if ((cruAddress > 0) && (dataBit != 0)) // Is the bit ON and we are above the base address?
         {
-            u8 bank = (cruAddress-1)/2;                                                 // Grab the new bank number - logic borrowed from MAME
-            memcpy(MemCART+(MAX_CART_SIZE-(super_bank*0x2000)), MemCPU+0x6000, 0x2000); // Copy out the working 8K of RAM into our Super Cart Space
-            memcpy(MemCPU+0x6000, MemCART+(MAX_CART_SIZE-(bank*0x2000)), 0x2000);       // Copy in the new bank of 8K RAM into our working space at >6000
+            u8 bank = (cruAddress-1)/2;                                                       // Grab the new bank number - logic borrowed from MAME
+            ARM9_MemCopy(MemCART+(MAX_CART_SIZE-(super_bank*0x2000)), MemCPU+0x6000, 0x2000); // Copy out the working 8K of RAM into our Super Cart Space
+            ARM9_MemCopy(MemCPU+0x6000, MemCART+(MAX_CART_SIZE-(bank*0x2000)), 0x2000);       // Copy in the new bank of 8K RAM into our working space at >6000
             super_bank = bank;
         }
         cart_cru_shadow[cruAddress] = dataBit;
@@ -1382,10 +1382,10 @@ void TMS9900_ContextSwitch(u16 address)
 void TMS9900_HandlePendingInterrupts(void)
 {
     // --------------------------------------------------------------------------------
-    // Literally any level except 0 will allow VDP interrupt.
+    // Literally any level above 1 will allow VDP interrupt.
     // Someday we might be more sophisticated than this... but that day is not today.
     // --------------------------------------------------------------------------------
-    if ((tms9900.cpuInt & (INT_VDP | INT_TIMER)) && (tms9900.ST & ST_INTMASK))
+    if ((tms9900.cpuInt & (INT_VDP | INT_TIMER)) && ((tms9900.ST & ST_INTMASK) > 1))
     {
         TMS9900_ContextSwitch(1<<2);        // The TI99/4a only supports one level of interupts
         tms9900.ST &= ~ST_INTMASK;          // De-escalate the interrupt. Since we only support one level we can clear it all...
