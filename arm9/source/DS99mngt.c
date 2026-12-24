@@ -133,16 +133,16 @@ u8 TI99Init(char *szGame, u8 bInitDisks)
     // ------------------------------------------------------------
     if (strcasecmp(strrchr(szGame, '.'), ".rpk") == 0)
     {
-        DS_Print(7,0,6, "DECOMPRESSING RPK...");
+        DS_Print(7,0,0, "DECOMPRESSING RPK...");
         u8 retval = rpk_load(szGame); // TODO check retval
         if (retval != 0) // Any errors?
         {
             memset(&MemCPU[0x6000], 0xFF, 0x2000);
-            DS_Print(7,0,6, "ERROR LOADING RPK!!!");
+            DS_Print(7,0,0, "ERROR LOADING RPK!!!");
             WAITVBL;WAITVBL;WAITVBL;WAITVBL;WAITVBL;WAITVBL;
             WAITVBL;WAITVBL;WAITVBL;WAITVBL;WAITVBL;WAITVBL;
         }
-        DS_Print(7,0,6, "                    ");
+        DS_Print(7,0,0, "                    ");
     }
     else // Otherwise, assume mixed-mode (c/d/g/8/9 etc)
     {
@@ -228,7 +228,7 @@ u8 TI99Init(char *szGame, u8 bInitDisks)
             }
             else if (fileType != '0') // Full Load - this is either going to be a non-inverted '8' file (very common) or the less common inverted type
             {
-                if (file_size >= (256 * 1024))  DS_Print(3,0,6, "LOADING ROM - PLEASE WAIT...");
+                if (file_size >= (256 * 1024))  DS_Print(3,0,0, "LOADING ROM - PLEASE WAIT...");
 
                 infile = fopen(tmpBuf, "rb");
                 int numRead = fread(MemCART, 1, MAX_CART_SIZE, infile);   // Whole cart memory as needed....
@@ -390,6 +390,25 @@ void TI99SetPal(void)
   }
 }
 
+ITCM_CODE static void BlendOR(const u32 *p1, const u32 *p2, u32 *dst)
+{
+    u32 count = (256*192)/16;   // 4 words per pass
+    asm volatile(
+        "1:                        \n\t"
+        "ldmia %0!, {r4-r7}        \n\t"
+        "ldmia %1!, {r8-r10, r12}  \n\t"
+        "orr   r4, r4, r8          \n\t"
+        "orr   r5, r5, r9          \n\t"
+        "orr   r6, r6, r10         \n\t"
+        "orr   r7, r7, r12         \n\t"
+        "stmia %2!, {r4-r7}        \n\t"
+        "subs  %3, %3, #1          \n\t"
+        "bne   1b                  \n\t"
+        : "+r"(p1), "+r"(p2), "+r"(dst), "+r"(count)
+        :
+        : "r4","r5","r6","r7","r8","r9","r10","r12","cc","memory");
+}
+
 
 // --------------------------------------------------------------------------
 // Update the screen for the current cycle. On the DSi this will generally
@@ -423,10 +442,7 @@ ITCM_CODE void TI99UpdateScreen(void)
 
       if (timingFrames & 1) // Only need to do this every other frame...
       {
-          for (u16 i=0; i<(256*192)/4; i++)
-          {
-              *destP++ = (*p1++ | *p2++);       // Simple OR blending of 2 frames...
-          }
+          BlendOR(p1, p2, destP);
       }
     }
     else
@@ -445,9 +461,7 @@ ITCM_CODE void TI99UpdateScreen(void)
 // --------------------------------------------------------------------------
 void getfile_crc(const char *path)
 {
-    DS_Print(1,5,6, "COMPUTING CRC - PLEASE WAIT...");
     file_crc = getFileCrc(path);        // The CRC is used as a unique ID to save out High Scores and Configuration...
-    DS_Print(1,5,6, "                              ");
 }
 
 // --------------------------------------------------------------------------------

@@ -14,7 +14,7 @@
 
 #define MAX_ROMS                512
 #define MAX_DISKS               256
-#define MAX_ROM_LENGTH          127
+#define MAX_FILENAME_LEN        127
 #define MAX_PATH                128
 
 #define MAX_CONFIGS             800
@@ -29,6 +29,7 @@
 
 #define DPAD_NORMAL             0
 #define DPAD_DIAGONALS          1
+#define DPAD_SLIDE_N_GLIDE      2
 
 #define MACH_TYPE_NORMAL32K     0
 #define MACH_TYPE_SAMS_1MB      1
@@ -45,11 +46,14 @@
 
 typedef struct
 {
-    char    filename[MAX_ROM_LENGTH];       // Always uppercase to help strstr()
-    char    filepath[MAX_ROM_LENGTH];       // Where the file was found on the SD card
-    char    currdisk[MAX_ROM_LENGTH];       // Current disk name - since we can swap disks
+    char    filename[MAX_FILENAME_LEN];     // Always uppercase to help strstr()
+    char    filepath[MAX_FILENAME_LEN];     // Where the file was found on the SD card
+    char    currdisk[MAX_FILENAME_LEN];     // Current disk name - since we can swap disks
     u32     filesize;                       // How big this file was (0 if no file in this slot)
     u32     filecrc;                        // The CRC32 of the file (0 if no file in this slot)
+    u16     sectors;                        // Disks only: total sectors (0 if not a TI disk image)
+    u8      sides;                          // Disks only: 1 or 2
+    u8      density;                        // Disks only: 1=single, 2 or more=double
 } Media_t;
 
 #define MEDIA_CART      0
@@ -61,7 +65,7 @@ typedef struct
 
 
 typedef struct {
-  char szName[MAX_ROM_LENGTH];
+  char szName[MAX_FILENAME_LEN];
   u8 uType;
 } FIC_TI99;
 
@@ -76,7 +80,7 @@ struct __attribute__((__packed__)) GlobalConfig_t
     u8  machineType;
     u8  overlay;
     u8  floppySound;
-    u8  frameSkip;
+    u8  reservedH;
     u8  reservedI;
     u8  reservedJ;
     u8  reservedK;
@@ -103,7 +107,7 @@ struct __attribute__((__packed__)) Config_t
     u8  emuSpeed;
     u8  machineType;
     u8  cartType;
-    u8  dpadDiagonal;
+    u8  dpadType;
     u8  spriteCheck;
     u8  sounddriver;
     u8  reservedJ;
@@ -148,6 +152,8 @@ extern void DisplayFileNames(void);
 extern void MediaEject(u8 slot);
 extern void MediaInsertDisk(u8 slot, const char *path, const char *name);
 extern void MediaMountDisks(void);
+extern void MediaRestoreDisks(Media_t *saved);
+extern Media_t myMedia[MEDIA_MAX];
 
 extern void SetDiagonals(void);
 extern void MapESDX(void);

@@ -356,6 +356,9 @@ void TMS9900_buildopcodes(void)
         default: OpcodeLookup[in]=op_bad;break;
         }
     }
+    
+    // This one is special - it's for our disk handler!
+    OpcodeLookup[0x0C00] = op_ticc;
 
     // ------------------------------------------
     // Create the Parity Table for fast look-up
@@ -857,22 +860,22 @@ ITCM_CODE void WriteWP_RAM16a(u16 address, u16 data)
 // -----------------------------------------------------------------------------------------------
 inline __attribute__((always_inline)) u16 ReadPC16(void)
 {
-    u16 address = tms9900.PC; tms9900.PC+=2;
+    u32 address = tms9900.PC;
+    tms9900.PC = address + 2;
 
-    // This will trap out anything that isn't below 0x2000 which is console ROM and heavily utilized...
-    if (address & 0xE000)
+    u8 memType = MemType[address >> 4];
+
+    if (memType)
     {
-        u8 memType = MemType[address>>4];
-        if (memType)
+        AddCycleCount(4);
+
+        if (memType == MF_CART)
         {
-            AddCycleCount(4); // Penalty for anything not internal ROM or Workspace RAM
-            if (memType == MF_CART)
-            {
-                return __builtin_bswap16(*(u16*) (&tms9900.cartBankPtr[address&0x1ffe]));
-            }
+            return __builtin_bswap16(*(u16*)(&tms9900.cartBankPtr[address & 0x1FFE]));
         }
     }
-    return __builtin_bswap16(*((u16*)(&MemCPU[address&0xFFFE])));
+
+    return __builtin_bswap16(*(u16*)(&MemCPU[address & 0xFFFE]));
 }
 
 // -------------------------------------------------------------------------------------------------------------------------------------
@@ -880,28 +883,50 @@ inline __attribute__((always_inline)) u16 ReadPC16(void)
 // -------------------------------------------------------------------------------------------------------------------------------------
 ITCM_CODE u16 ReadPC16a(void)
 {
-    u16 address = tms9900.PC; tms9900.PC+=2;
+    u32 address = tms9900.PC;
+    tms9900.PC = address + 2;
 
-    // This will trap out anything that isn't below 0x2000 which is console ROM and heavily utilized...
-    if (address & 0xE000)
+    u8 memType = MemType[address >> 4];
+
+    if (memType)
     {
-        u8 memType = MemType[address>>4];
-        if (memType)
+        AddCycleCount(4);
+
+        if (memType == MF_CART)
         {
-            AddCycleCount(4); // Penalty for anything not internal ROM or Workspace RAM
-            if (memType == MF_CART)
-            {
-                return __builtin_bswap16(*(u16*) (&tms9900.cartBankPtr[address&0x1ffe]));
-            }
-            else if (memType == MF_SAMS8)
-            {
-                return __builtin_bswap16(*((u16*)(theSAMS.memoryPtr[address>>12] + (address&0x0ffe))));
-            }
+            return __builtin_bswap16(*(u16*)(&tms9900.cartBankPtr[address & 0x1FFE]));
+        }
+        else if (memType == MF_SAMS8)
+        {
+            return __builtin_bswap16(*((u16*)(theSAMS.memoryPtr[address >> 12] + (address & 0x0FFE))));
         }
     }
-    return __builtin_bswap16(*((u16*)(&MemCPU[address&0xFFFE])));
+
+    return __builtin_bswap16(*((u16*)(&MemCPU[address & 0xFFFE])));
 }
 
+// --------------------------------------------------
+// Non-inlined version of ReadPC to save ITCM space
+// --------------------------------------------------
+ITCM_CODE u16 ReadPC16_noinline(void)
+{
+    u32 address = tms9900.PC;
+    tms9900.PC = address + 2;
+
+    u8 memType = MemType[address >> 4];
+
+    if (memType)
+    {
+        AddCycleCount(4);
+
+        if (memType == MF_CART)
+        {
+            return __builtin_bswap16(*(u16*)(&tms9900.cartBankPtr[address & 0x1FFE]));
+        }
+    }
+
+    return __builtin_bswap16(*((u16*)(&MemCPU[address & 0xFFFE])));
+}
 
 
 // ------------------------------------------------------------------------------------
@@ -1204,7 +1229,7 @@ static inline __attribute__((always_inline)) void Ts(u16 bytes)
             break;
 
         case 0x0020: // @yyyy(Rx) or @yyyy if Rx=0  10c
-            tms9900.srcAddress = ReadPC16a();   // We use the 'a' version here not so much for accuracy but to prevent the inline which blows our ITCM fast memory
+            tms9900.srcAddress = ReadPC16_noinline();   // We use the non-inlined version to avoid ITCM bloat
             if (rData) tms9900.srcAddress += ReadWP_RAM16(WP_REG(rData));
             AddCycleCount(8);
             break;
@@ -1212,7 +1237,7 @@ static inline __attribute__((always_inline)) void Ts(u16 bytes)
         default: // *Rx+   10c
             tms9900.srcAddress = ReadWP_RAM16(WP_REG(rData));
             WriteWP_RAM16(WP_REG(rData), (tms9900.srcAddress + bytes));
-            AddCycleCount(((bytes&1) ? 6:8)); // Add 6 cycles for byte address... 8 for word address
+            AddCycleCount(8 - ((bytes & 1) << 1)); // Add 6 cycles for byte address... 8 for word address
             break;
     }
 
@@ -1247,7 +1272,7 @@ static inline __attribute__((always_inline)) void Ts_Accurate(u16 bytes)
         default: // *Rx+   10c
             tms9900.srcAddress = ReadWP_RAM16a(WP_REG(rData));
             WriteWP_RAM16a(WP_REG(rData), (tms9900.srcAddress + bytes));
-            AddCycleCount(((bytes&1) ? 6:8)); // Add 6 cycles for byte address... 8 for word address
+            AddCycleCount(8 - ((bytes & 1) << 1)); // Add 6 cycles for byte address... 8 for word address
             break;
     }
 
@@ -1276,7 +1301,7 @@ static inline __attribute__((always_inline)) void Td(u16 bytes)
             break;
 
         case 0x0800: // @yyyy(Rx) or @yyyy if Rx=0  10c
-            tms9900.dstAddress = ReadPC16a();   // We use the 'a' version here not so much for accuracy but to prevent the inline which blows our ITCM fast memory
+            tms9900.dstAddress = ReadPC16_noinline();   // We use the non-inlined version to avoid ITCM bloat
             if (rData) tms9900.dstAddress += ReadWP_RAM16(WP_REG(rData));
             AddCycleCount(8);
             break;
@@ -1284,7 +1309,7 @@ static inline __attribute__((always_inline)) void Td(u16 bytes)
         default: // *Rx+   10c
             tms9900.dstAddress = ReadWP_RAM16(WP_REG(rData));
             WriteWP_RAM16(WP_REG(rData), (tms9900.dstAddress + bytes));
-            AddCycleCount(((bytes&1) ? 6:8)); // Add 6 cycles for byte address... 8 for word address
+            AddCycleCount(8 - ((bytes & 1) << 1)); // Add 6 cycles for byte address... 8 for word address
             break;
     }
 
@@ -1319,7 +1344,7 @@ static inline __attribute__((always_inline)) void Td_Accurate(u16 bytes)
         default: // *Rx+   10c
             tms9900.dstAddress = ReadWP_RAM16a(WP_REG(rData));
             WriteWP_RAM16a(WP_REG(rData), (tms9900.dstAddress + bytes));
-            AddCycleCount(((bytes&1) ? 6:8)); // Add 6 cycles for byte address... 8 for word address
+            AddCycleCount(8 - ((bytes & 1) << 1)); // Add 6 cycles for byte address... 8 for word address
             break;
     }
 
@@ -1456,7 +1481,6 @@ void TMS9900_RunAccurate(void)
             u8 data8;
             u16 data16;
 
-            if (tms9900.PC == 0x40e8) HandleTICCSector();  // Disk access is not common but trap it here...
             tms9900.currentOp = ReadPC16a();
             u8 op8 = (u8)OpcodeLookup[tms9900.currentOp];
 
@@ -1503,7 +1527,7 @@ ITCM_CODE void TMS9900_Run(void)
         u16 data16;
 
         if (tms9900.cpuInt) TMS9900_HandlePendingInterrupts();
-        if (tms9900.PC == 0x40e8) HandleTICCSector();  // Disk access is not common but trap it here...
+
         tms9900.currentOp = ReadPC16();
         u8 op8 = (u8)OpcodeLookup[tms9900.currentOp];
 

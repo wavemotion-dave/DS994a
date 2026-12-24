@@ -23,6 +23,7 @@
 #include "DS99_utils.h"
 #include "disk.h"
 #include <sys/stat.h>
+#include <ctype.h>
 #include "mainmenu.h"
 #include "minimenu.h"
 #include "splash.h"
@@ -176,10 +177,10 @@ u8 showMessage(char *szCh1, char *szCh2)
 
   DrawCleanBackground();
 
-  DS_Print(16-strlen(szCh1)/2,10,6,szCh1);
-  DS_Print(16-strlen(szCh2)/2,12,6,szCh2);
-  DS_Print(8,14,6,("> YES <"));
-  DS_Print(20,14,6,("  NO   "));
+  DS_Print(16-strlen(szCh1)/2,10,0,szCh1);
+  DS_Print(16-strlen(szCh2)/2,12,0,szCh2);
+  DS_Print(8,14,0,("> YES <"));
+  DS_Print(20,14,0,("  NO   "));
   while ((keysCurrent() & (KEY_TOUCH | KEY_LEFT | KEY_RIGHT | KEY_A ))!=0);
 
   while (uRet == ID_SHM_CANCEL)
@@ -192,8 +193,8 @@ u8 showMessage(char *szCh1, char *szCh2)
       iTy = touch.py;
       if ( (iTx>8*8) && (iTx<8*8+7*8) && (iTy>14*8-4) && (iTy<15*8+4) ) {
         if (!ucGauS) {
-          DS_Print(8,14,6,("> YES <"));
-          DS_Print(20,14,6,("  NO   "));
+          DS_Print(8,14,0,("> YES <"));
+          DS_Print(20,14,0,("  NO   "));
           ucGauS = 1;
           if (ucCho == ID_SHM_YES) {
             uRet = ucCho;
@@ -207,8 +208,8 @@ u8 showMessage(char *szCh1, char *szCh2)
         ucGauS = 0;
       if ( (iTx>20*8) && (iTx<20*8+7*8) && (iTy>14*8-4) && (iTy<15*8+4) ) {
         if (!ucDroS) {
-          DS_Print(8,14,6,("  YES  "));
-          DS_Print(20,14,6,("> NO  <"));
+          DS_Print(8,14,0,("  YES  "));
+          DS_Print(20,14,0,("> NO  <"));
           ucDroS = 1;
           if (ucCho == ID_SHM_NO) {
             uRet = ucCho;
@@ -231,13 +232,13 @@ u8 showMessage(char *szCh1, char *szCh2)
         ucGau = 1;
         if (ucCho == ID_SHM_YES) {
           ucCho = ID_SHM_NO;
-          DS_Print(8,14,6,("  YES  "));
-          DS_Print(20,14,6,("> NO  <"));
+          DS_Print(8,14,0,("  YES  "));
+          DS_Print(20,14,0,("> NO  <"));
         }
         else {
           ucCho  = ID_SHM_YES;
-          DS_Print(8,14,6,("> YES <"));
-          DS_Print(20,14,6,("  NO   "));
+          DS_Print(8,14,0,("> YES <"));
+          DS_Print(20,14,0,("  NO   "));
         }
         WAITVBL;
       }
@@ -250,13 +251,13 @@ u8 showMessage(char *szCh1, char *szCh2)
         ucDro = 1;
         if (ucCho == ID_SHM_YES) {
           ucCho  = ID_SHM_NO;
-          DS_Print(8,14,6,("  YES  "));
-          DS_Print(20,14,6,("> NO  <"));
+          DS_Print(8,14,0,("  YES  "));
+          DS_Print(20,14,0,("> NO  <"));
         }
         else {
           ucCho  = ID_SHM_YES;
-          DS_Print(8,14,6,("> YES <"));
-          DS_Print(20,14,6,("  NO   "));
+          DS_Print(8,14,0,("> YES <"));
+          DS_Print(20,14,0,("  NO   "));
         }
         WAITVBL;
       }
@@ -521,7 +522,7 @@ void TI99FindFiles(void)
       }
     }
     else {
-      if ((strlen(szFile)>4) && (strlen(szFile)<(MAX_ROM_LENGTH-4)) ) {
+      if ((strlen(szFile)>4) && (strlen(szFile)<(MAX_FILENAME_LEN-4)) ) {
         if ( (strcasecmp(strrchr(szFile, '.'), ".bin") == 0) || (strcasecmp(strrchr(szFile, '.'), ".rpk") == 0) )
         {
           strcpy(gpFic[uNbFile].szName,szFile);
@@ -595,7 +596,7 @@ void TI99FindDskFiles(void)
       }
     }
     else {
-      if ((strlen(szFile)>4) && (strlen(szFile)<(MAX_ROM_LENGTH-4)) ) {
+      if ((strlen(szFile)>4) && (strlen(szFile)<(MAX_FILENAME_LEN-4)) ) {
         if ( (strcasecmp(strrchr(szFile, '.'), ".dsk") == 0) )  {
           strcpy(gpDsk[uNbFile].szName,szFile);
           gpDsk[uNbFile].uType = TI99ROM;
@@ -1307,7 +1308,7 @@ void SetDefaultGameConfig(void)
 {
     MapPlayer1();
 
-    myConfig.frameSkip   = globalConfig.frameSkip;
+    myConfig.frameSkip   = 0;   // For DS-Lite will be enabled for SAMS games
     myConfig.frameBlend  = 0;
     myConfig.isPAL       = 0;
     myConfig.maxSprites  = globalConfig.maxSprites;
@@ -1318,7 +1319,7 @@ void SetDefaultGameConfig(void)
     myConfig.emuSpeed    = 0;
     myConfig.machineType = globalConfig.machineType;
     myConfig.cartType    = 0;   // Normal
-    myConfig.dpadDiagonal= 0;   // Normal
+    myConfig.dpadType    = 0;   // Normal
     myConfig.spriteCheck = 0;   // Normal
     myConfig.sounddriver = 0;   // Default to having speech module attached
     myConfig.reservedJ   = 0;
@@ -1358,9 +1359,9 @@ void SetDefaultGameConfig(void)
     if (file_crc == 0x2807a67f) Map123();       // Superfly makes use of keys 1,2,3
     if (file_crc == 0x06da3412) Map123();       // Superfly makes use of keys 1,2,3
 
-    if (file_crc == 0x0c0d3375) myConfig.dpadDiagonal = 1;  // Topper wants to use diagonal directions
-    if (file_crc == 0xcf6c8d64) myConfig.dpadDiagonal = 1;  // Topper wants to use diagonal directions
-    if (file_crc == 0x3c124691) myConfig.dpadDiagonal = 1;  // Topper wants to use diagonal directions
+    if (file_crc == 0x0c0d3375) myConfig.dpadType = 1;  // Topper wants to use diagonal directions
+    if (file_crc == 0xcf6c8d64) myConfig.dpadType = 1;  // Topper wants to use diagonal directions
+    if (file_crc == 0x3c124691) myConfig.dpadType = 1;  // Topper wants to use diagonal directions
 
     if (file_crc == 0x2715313f) myConfig.spriteCheck = 2;   // The megademo ROM needs it this fast at least
     if (file_crc == 0xe92f15ff) myConfig.spriteCheck = 2;   // The megademo DSK needs it this fast at least
@@ -1424,19 +1425,12 @@ void FindAndLoadConfig(void)
         fread(&AllConfigs, sizeof(AllConfigs), 1, fp);
         fclose(fp);
 
-        if (globalConfig.config_ver == 0x0007) // Previous config - upgrade the global database
-        {
-            globalConfig.frameSkip = (isDSiMode() ? 0:1);    // For DSi we don't need FrameSkip, but for older DS-LITE we turn on light frameskip
-            globalConfig.config_ver = CONFIG_VER;
-        }
-
         if (globalConfig.config_ver != CONFIG_VER)
         {
             memset(&globalConfig, 0x00, sizeof(globalConfig));
             memset(&AllConfigs, 0x00, sizeof(AllConfigs));
             globalConfig.overlay=1;     // TI99 Keyboard
             globalConfig.floppySound=1; // Enable sounds
-            globalConfig.frameSkip = (isDSiMode() ? 0:1);    // For DSi we don't need FrameSkip, but for older DS-LITE we turn on light frameskip
             SetDefaultGameConfig();
             SaveConfig(FALSE);
         }
@@ -1459,9 +1453,8 @@ void FindAndLoadConfig(void)
     {
         memset(&globalConfig, 0x00, sizeof(globalConfig));
         memset(&AllConfigs, 0x00, sizeof(AllConfigs));
-        globalConfig.overlay=1; // TI99 Keyboard
+        globalConfig.overlay=1;     // TI99 Keyboard
         globalConfig.floppySound=1; // Enable sounds
-        globalConfig.frameSkip = (isDSiMode() ? 0:1);    // For DSi we don't need FrameSkip, but for older DS-LITE we turn on light frameskip
         SetDefaultGameConfig();
         SaveConfig(FALSE);
     }
@@ -1487,7 +1480,6 @@ struct options_t Option_Table[2][20] =
 {
     {
         {"OVERLAY",        {"TI99 3D KBD", "TI99 FLAT KBD", "ALPHA KBD"},                                                                    &myConfig.overlay,      3},
-        {"FRAME SKIP",     {"OFF", "SHOW 3/4", "SHOW 1/2"},                                                                                  &myConfig.frameSkip,    3},
         {"FRAME BLEND",    {"OFF", "ON"},                                                                                                    &myConfig.frameBlend,   2},
         {"MAX SPRITES",    {"4",   "32"},                                                                                                    &myConfig.maxSprites,   2},
         {"TV TYPE",        {"NTSC","PAL"},                                                                                                   &myConfig.isPAL,        2},
@@ -1499,7 +1491,7 @@ struct options_t Option_Table[2][20] =
         {"RAM WIPE",       {"CLEAR", "RANDOM",},                                                                                             &myConfig.memWipe,      2},
         {"SPRITE CHECK",   {"NORMAL (32/64)", "4 SCANLINES", "8 SCANLINES", "16 SCANLINES", "32 SCANLINES", "64 SCANLINES", "END OF FRAME"}, &myConfig.spriteCheck,  7},
         {"SOUND DRIVER",   {"NORMAL", "NO SPEECH", "WAVE DIRECT"},                                                                           &myConfig.sounddriver,  3},
-        {"NDS DPAD",       {"NORMAL", "DIAGONALS",},                                                                                         &myConfig.dpadDiagonal, 2},
+        {"NDS DPAD",       {"NORMAL", "DIAGONALS", "SLIDE-N-GLIDE"},                                                                         &myConfig.dpadType, 3},
         {NULL,             {"",      ""},                                                                                                    NULL,                   1},
     },
     // Page 2
@@ -1641,7 +1633,6 @@ struct options_t GlobalOption_Table[] =
     {"DEF OVERLAY",    {"TI99 3D KBD", "TI99 FLAT KBD", "ALPHA KBD"},                            &globalConfig.overlay,       3},
     {"DEF MACHINE",    {"32K EXPANDED", "SAMS 1024K", "SAMS 2048K", "SAMS 4096K", "SAMS 8192K"}, &globalConfig.machineType,   5},
     {"DEF SPRITES",    {"4", "32"},                                                              &globalConfig.maxSprites,    2},
-    {"DEF FRAMESKP",   {"OFF", "ON"},                                                            &globalConfig.frameSkip,     2},
     {"FLOPPY SFX",     {"OFF", "ON"},                                                            &globalConfig.floppySound,   2},
 
     {NULL,             {"",      ""},                                           NULL,                        1},
@@ -1952,7 +1943,7 @@ static void MediaSet(u8 slot, const char *path, const char *name, u32 crc, u32 s
 void MediaInsertDisk(u8 slot, const char *path, const char *name)
 {
     struct stat st;
-    char fullName[MAX_PATH + MAX_ROM_LENGTH + 2];
+    char fullName[MAX_PATH + MAX_FILENAME_LEN + 2];
 
     snprintf(fullName, sizeof(fullName), "%s%s%s", path, (path[strlen(path)-1] == '/' ? "" : "/"), name);
     if (stat(fullName, &st) != 0) return;   // No such file - leave the slot alone
@@ -1962,6 +1953,48 @@ void MediaInsertDisk(u8 slot, const char *path, const char *name)
     file_size = savedSize;
 
     MediaSet(slot, path, name, crc, st.st_size);
+
+    // Sector 0 of a TI disk is the Volume Information Block which describes the disk
+    u8 vib[20];
+    FILE *fp = fopen(fullName, "rb");
+    if (fp != NULL)
+    {
+        if ((fread(vib, 1, sizeof(vib), fp) == sizeof(vib)) && (memcmp(&vib[0x0D], "DSK", 3) == 0))
+        {
+            myMedia[slot].sectors = (vib[0x0A] << 8) | vib[0x0B];
+            myMedia[slot].sides   = vib[0x12];
+            myMedia[slot].density = vib[0x13];
+        }
+        fclose(fp);
+    }
+}
+
+// ----------------------------------------------------------------------------------
+// A cart may be split over several files (see TI99Init) so add up all of the parts.
+// ----------------------------------------------------------------------------------
+static u32 CartTotalSize(const char *name, u32 mainSize)
+{
+    char part[MAX_FILENAME_LEN];
+    struct stat st;
+    int len = strlen(name);
+
+    if ((len < 5) || (strcasecmp(name+len-4, ".bin") != 0)) return mainSize;    // RPK is all one file
+
+    char type = toupper((u8)name[len-5]);
+    if (type == '0') return mainSize;
+
+    const char *others = ((type == 'C') || (type == 'D') || (type == 'G')) ? "CDG0" : "G0";
+
+    u32 total = mainSize;
+    for (const char *p = others; *p; p++)
+    {
+        if (*p == type) continue;   // Already counted
+        snprintf(part, sizeof(part), "%s", name);
+        part[len-5] = *p;
+        if (stat(part, &st) == 0) total += st.st_size;
+    }
+
+    return total;
 }
 
 // ----------------------------------------------------------------------------------
@@ -1972,14 +2005,14 @@ void MediaInsertDisk(u8 slot, const char *path, const char *name)
 static void MediaInsertCart(const char *name)
 {
     char path[MAX_PATH];
-    char base[MAX_ROM_LENGTH];
-    char dskName[MAX_ROM_LENGTH + 8];
+    char base[MAX_FILENAME_LEN];
+    char dskName[MAX_FILENAME_LEN + 8];
 
     for (u8 slot = 0; slot < MEDIA_MAX; slot++) MediaEject(slot);
 
     getcwd(path, MAX_PATH);
     getfile_crc(name);
-    MediaSet(MEDIA_CART, path, name, file_crc, file_size);
+    MediaSet(MEDIA_CART, path, name, file_crc, CartTotalSize(name, file_size));
 
     snprintf(base, sizeof(base), "%s", name);
     char *ext = strrchr(base, '.');
@@ -2016,6 +2049,67 @@ void MediaMountDisks(void)
 }
 
 // ----------------------------------------------------------------------------------
+// Put the disks recorded in a save state back into their drives. A disk that can no
+// longer be found is skipped and whatever is in that drive now is left alone.
+// ----------------------------------------------------------------------------------
+static bool IsSameDisk(u8 drive, const Media_t *media)
+{
+    return Disk[drive].isMounted && (strcasecmp(Disk[drive].filename, media->currdisk) == 0) && (strcasecmp(Disk[drive].path, media->filepath) == 0);
+}
+
+static void UnmountDrive(u8 drive)
+{
+    disk_unmount(drive);    // Writes back any unsaved changes first
+    MediaEject(MEDIA_DSK1 + drive);
+}
+
+void MediaRestoreDisks(Media_t *saved)
+{
+    bool found[3];
+    char savedDir[MAX_PATH];
+    char fullName[MAX_PATH + MAX_FILENAME_LEN + 2];
+    struct stat st;
+
+    getcwd(savedDir, MAX_PATH);     // Disk operations change directory
+
+    for (u8 drive = 0; drive < 3; drive++)
+    {
+        Media_t *media = &saved[MEDIA_DSK1 + drive];
+        int len = strlen(media->filepath);
+        snprintf(fullName, sizeof(fullName), "%s%s%s", media->filepath, ((len && media->filepath[len-1] == '/') ? "" : "/"), media->currdisk);
+        found[drive] = media->filesize && media->filepath[0] && media->currdisk[0] && (stat(fullName, &st) == 0);
+    }
+
+    // First clear out any drive that is about to change. We also don't want a
+    // disk that we are restoring to remain mounted in a second drive.
+    for (u8 drive = 0; drive < 3; drive++)
+    {
+        if (!Disk[drive].isMounted) continue;
+        if (found[drive])
+        {
+            if (!IsSameDisk(drive, &saved[MEDIA_DSK1 + drive])) UnmountDrive(drive);
+        }
+        else
+        {
+            for (u8 other = 0; other < 3; other++)
+            {
+                if (found[other] && IsSameDisk(drive, &saved[MEDIA_DSK1 + other])) {UnmountDrive(drive); break;}
+            }
+        }
+    }
+
+    for (u8 drive = 0; drive < 3; drive++)
+    {
+        Media_t *media = &saved[MEDIA_DSK1 + drive];
+        if (!found[drive] || IsSameDisk(drive, media)) continue;
+        disk_mount(DSK1 + drive, media->filepath, media->currdisk);
+        MediaInsertDisk(MEDIA_DSK1 + drive, media->filepath, media->currdisk);
+    }
+
+    chdir(savedDir);
+}
+
+// ----------------------------------------------------------------------------------
 // The cart picker rebuilds gpFic[] and both pickers change directory. The rest of
 // the emulator expects gpFic[ucGameAct] and the current directory to be the cart.
 // ----------------------------------------------------------------------------------
@@ -2031,31 +2125,58 @@ static void MediaRestoreCart(void)
 }
 
 // ----------------------------------------------------------------------------------
-// Next to each icon on the main menu we show the name of the file in that slot.
+// Next to each icon on the main menu we show the name of the file in that slot
+// (up to two lines) and on the third line some information about that file.
 // ----------------------------------------------------------------------------------
+#define NAME_WIDTH  22
+
 void DisplayFileNames(void)
 {
     static const u8 slotRow[MEDIA_MAX] = {2, 8, 14, 0};
-    char name[MAX_ROM_LENGTH];
+    char name[MAX_FILENAME_LEN];
+    char info[32];
     char line[32];
 
     for (u8 slot = 0; slot < MEDIA_MAX-1; slot++)
     {
-        snprintf(name, sizeof(name), "%s", (slot == MEDIA_CART) ? myMedia[slot].filename : myMedia[slot].currdisk);
-        char *ext = strrchr(name, '.');
-        if (ext) *ext = 0;
+        Media_t *media = &myMedia[slot];
+        bool filled = (media->filesize != 0);
+        info[0] = 0;
+
+        snprintf(name, sizeof(name), "%s", (slot == MEDIA_CART) ? media->filename : media->currdisk);
         strupr(name);
-        if (myMedia[slot].filesize == 0) strcpy(name, (slot == MEDIA_CART) ? "NO CARTRIDGE" : "EMPTY");
+
+        // Very long names are cut short but we always keep the extension visible
+        int len = strlen(name);
+        if (len > (2*NAME_WIDTH)) memmove(name + (2*NAME_WIDTH) - 4, name + len - 4, 5);
+
+        if (!filled)
+        {
+            strcpy(name, (slot == MEDIA_CART) ? "NO CARTRIDGE" : "EMPTY");
+        }
+        else if (slot == MEDIA_CART)
+        {
+            sprintf(info, "[%dK CRC:%08X]", (int)((media->filesize + 1023) / 1024), (unsigned int)media->filecrc);
+        }
+        else if (media->sectors)
+        {
+            sprintf(info, "[%dKB %s/%s]", (media->sectors * 256) / 1024, (media->sides == 2) ? "DS" : "SS", (media->density >= 2) ? "DD" : "SD");
+        }
+        else
+        {
+            sprintf(info, "[%dKB]", (int)((media->filesize + 1023) / 1024));
+        }
 
         snprintf(line, sizeof(line), "%-22.22s", name);
         DS_Print(7, slotRow[slot], 0, line);
-        snprintf(line, sizeof(line), "%-22.22s", (strlen(name) > 22) ? name+22 : "");
+        snprintf(line, sizeof(line), "%-22.22s", (strlen(name) > NAME_WIDTH) ? name+NAME_WIDTH : "");
         DS_Print(7, slotRow[slot]+1, 0, line);
+        snprintf(line, sizeof(line), "%-22.22s", info);
+        DS_Print(7, slotRow[slot]+2, 2, line);
 
         // The graphical 'X' (two tiles wide, two tall) to eject - only if the slot is filled
-        bool filled = (myMedia[slot].filesize != 0);
-        DS_Print(30, slotRow[slot],   filled ? 2 : 0, (char*)(filled ? "!\"" : "  "));
-        DS_Print(30, slotRow[slot]+1, filled ? 2 : 0, (char*)(filled ? "AB"  : "  "));
+        DS_Print(30, slotRow[slot],   filled ? 4 : 0, (char*)(filled ? "!\"" : "  "));
+        DS_Print(30, slotRow[slot]+1, filled ? 4 : 0, (char*)(filled ? "AB"  : "  "));
     }
 }
 
@@ -2086,7 +2207,7 @@ void ReadFileCRCAndConfig(void)
 enum {ICON_CART, ICON_DSK1, ICON_DSK2, ICON_QUIT, ICON_OPTIONS, ICON_PLAY, ICON_KEYS, ICON_MAX};
 
 // Touch areas for the eject 'X' on the Cart and DSK1-DSK3 rows
-static const struct {u8 y1, y2;} ejectArea[MEDIA_MAX] = {{8, 39}, {48, 79}, {88, 111}, {120, 151}};
+static const struct {u8 y1, y2;} ejectArea[MEDIA_MAX-1] = {{8, 39}, {56, 87}, {104, 135}};
 #define EJECT_X1    232
 
 // Touch areas in pixels, matched to mainmenu.png
@@ -2161,12 +2282,18 @@ void MainMenuDisplay(void)
             }
         }
 
-        for (u8 slot = 0; slot < MEDIA_MAX; slot++)
+        for (u8 slot = 0; slot < MEDIA_MAX-1; slot++)
         {
             if ((touch.px >= EJECT_X1) && (touch.py >= ejectArea[slot].y1) && (touch.py <= ejectArea[slot].y2) && myMedia[slot].filesize)
             {
                 MediaEject(slot);
-                if (slot == MEDIA_CART) ucGameChoice = -1;
+                if (slot == MEDIA_CART)
+                {
+                    ucGameChoice = -1;
+                    MediaEject(MEDIA_DSK1);
+                    MediaEject(MEDIA_DSK2);
+                    MediaEject(MEDIA_DSK3);
+                }
                 DisplayFileNames();     // Also removes the 'X'
             }
         }
@@ -2198,7 +2325,7 @@ void MainMenuDisplay(void)
           {
             char title[24];
             sprintf(title, "SELECT DISK FOR DSK%d", action - ICON_DSK1 + 1);
-            DS_Print(6,1,6,title);
+            DS_Print(6,1,0,title);
             myDskFile[0] = 0;           // So we can tell if the user backed out
             TILoadDiskFile();           // Sets myDskFile[] and myDskPath[]
             DrawCleanBackground();
@@ -2221,8 +2348,6 @@ void MainMenuDisplay(void)
         DrawMainMenu();
         lastKeys = 0xFFFFFFFF;          // Wait for release before acting again
     }
-
-    swiWaitForVBlank();
   }
   while (keysCurrent()  & (KEY_START | KEY_TOUCH));
 }
@@ -2236,10 +2361,8 @@ ITCM_CODE void DS_Print(int iX,int iY,int iScr,char *szMessage)
   u16 usCharac;
   char *pTrTxt=szMessage;
 
-  if (iScr == 1) return; // We don't support text output to the top screen
-
   pusScreen=(u16*) bgGetMapPtr(bg1b) +iX+(iY<<5);
-  pusMap=(u16*) (iScr == 6 ? bgGetMapPtr(bg0b)+24*32 : (iScr == 0 ? bgGetMapPtr(bg0b)+24*32 : bgGetMapPtr(bg0b)+26*32 ));
+  pusMap=(u16*) bgGetMapPtr(bg0b)+(24+iScr)*32;
 
   while((*pTrTxt)!='\0' )
   {

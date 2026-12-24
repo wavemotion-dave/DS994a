@@ -10,8 +10,6 @@
 #define SPEECH_ROM_SIZE     0x8000      // 32K Speech Binary
 #define TMS5200_STATE_SIZE  320         // A bit more than we need but some expansion room
 
-extern u8 SpeechROM[SPEECH_ROM_SIZE];
-
 // TMS5200 (CD2501E) parameter tables, from MAME tms5110r.hxx
 static const u8  kEnergy[16] = {0, 1, 2, 3, 4, 6, 8, 11, 16, 23, 33, 47, 63, 85, 114, 0};
 static const u8  kPitch[64]  = {0, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 34, 36, 38, 40, 41, 43, 45, 48, 49, 51, 54, 55, 57, 60, 62, 64, 68, 72, 74, 76, 81, 85, 87, 90, 96, 99, 103, 107, 112, 117, 122, 127, 133, 139, 145, 151, 157, 164, 171, 178, 186, 194, 202, 211};

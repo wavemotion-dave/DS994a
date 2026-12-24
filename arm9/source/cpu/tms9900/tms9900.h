@@ -19,6 +19,7 @@
 #define TMS9900_H_
 
 extern u32   debug[];   // For debugging on the DS...
+extern u32   DX,DY;
 
 // -----------------------------------------------------------------------------------------------------------------
 // The TMS9900 Opcodes... there are 69 of these plus we reserve the first one for 'bad' and the last one for 'max'
@@ -96,6 +97,7 @@ enum _OPCODES
     op_movb,
     op_soc,
     op_socb,
+    op_ticc,
     op_max
 };
 
@@ -220,7 +222,7 @@ enum _MEM_TYPE
     MF_SOUND,       // This is normal TI sound chip access
     MF_SPEECH,      // This is TI Speech chip access
     MF_CART,        // This is banked TI Cart access at >6000
-    MF_CART_NB,     // This is non-banked TI Cart access at >6000
+    MF_CART_NB,     // This is non-banked TI Cart access at >6000 (MBX carts)
     MF_VDP_R,       // This is the TMS9918a Video chip access - Read
     MF_VDP_W,       // This is the TMS9918a Video chip access - Write
     MF_GROMR,       // This is the system GROM read access
@@ -247,9 +249,6 @@ extern void TMS9900_RaiseInterrupt(u16 iMask);
 extern void TMS9900_ClearInterrupt(u16 iMask);
 extern void TMS9900_SetAccurateEmulationFlag(u16 flag);
 extern void TMS9900_ClearAccurateEmulationFlag(u16 flag);
-extern u32  SAMS_Read32(u32 address);
-extern void SAMS_Write32(u32 address, u32 data);
-extern void SAMS_MapDSR(u8 dataBit);
 extern void SAMS_cru_write(u16 address, u8 dataBit);
 extern void cart_cru_write(u16 cruAddress, u8 dataBit);
 extern u8   cart_cru_read(u16 cruAddress);

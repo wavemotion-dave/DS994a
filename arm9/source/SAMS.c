@@ -162,7 +162,7 @@ void SAMS_Initialize(void)
 // hold expansion RAM ... that is: >2000 and >A000 areas. We cannot map RAM into areas
 // that hold the console ROMS, cart ROM or other peripherals.
 // --------------------------------------------------------------------------------------
-const u8 IsSwappableSAMS[16] = {0,0,1,1,0,0,0,0,0,0,1,1,1,1,1,1};
+u8 IsSwappableSAMS[16] __attribute__((section(".dtcm"))) = {0,0,1,1,0,0,0,0,0,0,1,1,1,1,1,1};
 
 inline void SAMS_SwapBank(u8 memory_region, u16 bank)
 {
@@ -187,7 +187,7 @@ inline void SAMS_SwapBank(u8 memory_region, u16 bank)
 // bank in different 1MB chunks of pages. In the techdocs folder, I've placed the best SAMS
 // register reference I've found with clear examples of how these banking registers work.
 // -------------------------------------------------------------------------------------------
-void SAMS_WriteBank(u16 address, u16 data)
+ITCM_CODE void SAMS_WriteBank(u16 address, u16 data)
 {
     if (theSAMS.cruSAMS[0] == 1)    // Do we have access to the registers?
     {
@@ -301,22 +301,6 @@ void SAMS_EnableDisable(u8 dataBit)
             MemType[address>>4] = MF_PERIF;   // Map back to original handling (peripheral ROM)
         }
     }
-}
-
-// --------------------------------------------------------------------------------------------------
-// These 32-bit read/write functions are used only for the Load/Save state handlers in savegame.c
-// and are mainly needed so we can do simple Run-Length-Encoding (RLE) on the big SAMS memory area.
-// --------------------------------------------------------------------------------------------------
-u32 SAMS_Read32(u32 address)
-{
-    u32* ptr = (u32*)MemSAMS;
-    return ptr[address>>2];
-}
-
-void SAMS_Write32(u32 address, u32 data)
-{
-    u32* ptr = (u32*)MemSAMS;
-    ptr[address>>2] = data;
 }
 
 // End of file

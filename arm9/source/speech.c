@@ -18,32 +18,11 @@
 #include "DS99_utils.h"
 #include "speech.h"
 #include "tms5200.h"
-#include "speech_vocab.h"
 
 // The CPU facing side of the TI Speech Synthesizer: command decode and reads.
 // The chip itself lives in tms5200.c
 
 Speech_t Speech __attribute__((section(".dtcm")));
-u8 bSpeechRomLoaded = 0;
-
-void SpeechLoadROM(void)
-{
-    static const char *paths[] = {"/roms/bios/spchrom.bin", "/roms/ti99/spchrom.bin", "spchrom.bin"};
-    FILE *fp = NULL;
-
-    memset(SpeechROM, 0x00, sizeof(SpeechROM));
-    for (int i=0; (i<3) && !fp; i++) fp = fopen(paths[i], "rb");
-    bSpeechRomLoaded = (fp != NULL);
-    if (fp)
-    {
-        fread(SpeechROM, 1, sizeof(SpeechROM), fp);
-        fclose(fp);
-    }
-    else 
-    {
-        memcpy(SpeechROM, DummySpeechROM, sizeof(DummySpeechROM));
-    }
-}
 
 void SpeechDataWrite(u8 data)
 {
@@ -76,14 +55,14 @@ void SpeechDataWrite(u8 data)
             if (tms5200_talking()) break;
             {
                 u32 addr = Speech.speechAddress & 0x3FFFF;
-                Speech.speechData = (addr < SPEECH_ROM_SIZE) ? SpeechROM[addr] : 0;
+                Speech.speechData = (addr < SPEECH_ROM_SIZE) ? SPEECH_ROM[addr] : 0;
                 Speech.speechAddress++;
                 Speech.speechState = SS_READDATA;
             }
             break;
 
         case 0x50:  // Speak from ROM
-            if (bSpeechRomLoaded) tms5200_speak(Speech.speechAddress & 0x3FFFF);
+            if (bTISPCHFound) tms5200_speak(Speech.speechAddress & 0x3FFFF);
             break;
 
         case 0x60:  // Speak External

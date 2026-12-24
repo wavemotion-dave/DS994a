@@ -15,20 +15,23 @@
 #include <nds.h>
 #include <string.h>
 
-extern u32 MAX_CART_SIZE;       // Dynamic buffer size - if DSi we go to 8MB and for DS only 512K
-extern u8  *MemCART;            // The actual cart buffer gets allocated here.
-extern char tmpBuf[256];        // For simple printf-type output and other sundry uses.
-extern u8 fileBuf[0x2000];      // For DSK sector cache, general file I/O and file CRC generation use. Must be at least 8K
-extern u8 *SharedMemBuffer;     // A bit of shared memory for the system to use allocated from the heap
-extern u8 *SharedMemBufferBig;  // For the DSi we use this to handle the CART + SAMS trade-off (10MB total)
+extern u32 MAX_CART_SIZE;               // Dynamic buffer size - if DSi we go to 8MB and for DS only 512K
+extern u8  *MemCART;                    // The actual cart buffer gets allocated here.
+extern char tmpBuf[256];                // For simple printf-type output and other sundry uses.
+extern u8 fileBuf[0x2000];              // For DSK sector cache, general file I/O and file CRC generation use. Must be at least 8K
+extern u8 *SharedMemBuffer;             // A bit of shared memory for the system to use allocated from the heap
+extern u8 *SharedMemBufferBig;          // For the DSi we use this to handle the CART + SAMS trade-off (10MB total)
+extern u8 CompressBuffer[128*1024];     // For LZAV compression and screenshot use...
 extern volatile int ds_vblank_count;
 extern u32 file_size;
+extern u8 bTISPCHFound;
 
 #define WAITVBL {swiWaitForVBlank(); swiWaitForVBlank(); swiWaitForVBlank(); swiWaitForVBlank(); swiWaitForVBlank();}
 
-#define MAIN_GROM ((u16*)0x0689A000)   // 24K of fast VDP memory for the system console GROM cache
-#define MAIN_BIOS ((u16*)0x068A0000)   // 8K  of fast VDP memory for the main TI-99 BIOS cache
-#define DISK_DSR  ((u16*)0x068A2000)   // 8K  of fast VDP memory for the Disk Controller DSR cache
+#define MAIN_GROM   ((u16*)0x0689A000)   // 24K of fast VDP memory for the system console GROM cache
+#define MAIN_BIOS   ((u16*)0x068A0000)   // 8K  of fast VDP memory for the main TI-99 BIOS cache
+#define DISK_DSR    ((u16*)0x068A2000)   // 8K  of fast VDP memory for the Disk Controller DSR cache
+#define SPEECH_ROM  ((u8*)0x06890000)    // 32K of fast VDP memory for the Speech Controller ROM
 
 enum
 {

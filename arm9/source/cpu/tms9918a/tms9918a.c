@@ -59,7 +59,7 @@ u8 XBuf_A[256*192] ALIGN(32) = {0}; // Screen is 256x192. Ping Pong Buffer A
 u8 XBuf_B[256*192] ALIGN(32) = {0}; // Screen is 256x192. Ping Pong Buffer B
 u8 *XBuf __attribute__((section(".dtcm"))) = XBuf_A;
 
-u32 lutTablehh[256][16];    // Look up table for colors - pre-generated for maximum speed!
+u32 lutTablehh[256][16] ALIGN(32);    // Look up table for colors - pre-generated for maximum speed!
 u32 fastBackgroundLut[256] __attribute__((section(".dtcm"))); // For when the color is background - happens often enough
 
 u8 OH __attribute__((section(".dtcm"))) = 0;
@@ -95,7 +95,7 @@ u8 TMS9918A_palette[16*3] __attribute__((section(".dtcm")))  = {
   0x20,0x80,0x20,   0xC0,0x40,0xA0,   0xA0,0xA0,0xA0,   0xE0,0xE0,0xE0,
 };
 
-u8 pVDPVidMem[0x4000] ALIGN(32) ={0};                   // VDP video memory... 16K
+u8 VDP_Memory[0x4000] ALIGN(32) = {0};                  // VDP video memory... 16K
 
 u16 CurLine     __attribute__((section(".dtcm")));      // Current scanline
 u8 VDP[16]      __attribute__((section(".dtcm")));      // VDP Registers
@@ -409,55 +409,52 @@ ITCM_CODE void RefreshSprites(register byte Y)
 /***************************************************************/
 ITCM_CODE void RefreshLine0(u8 Y)
 {
-  register byte *T,K,Offset;
-  register byte *P,FC,BC;
-  u16 word1=0, word2=0, word3=0;
+    register byte *T, K, Offset;
+    register byte *P, FC, BC;
+    u16 word1 = 0, word2 = 0, word3 = 0;
 
-  P=XBuf+(Y<<8);
-  BC = BGColor;
-  FC = FGColor;
+    P = XBuf + (Y << 8);
+    BC = BGColor;
+    FC = FGColor;
 
-  if(!ScreenON)
-    memset(P,BGColor,256);
-  else
-  {
-    T=ChrTab+(Y>>3)*40;
-    Offset=Y&0x07;
-
-    u8 lastT = ~(*T);
-
-    memset(P, BGColor, 8);  // Fill the first 8 pixels with background color since the screen in TEXT mode is 240 pixels and needs the border filled
-    P += 8;                 // For this TEXT mode, we shift in 8 pixels to center the screen. RefreshBorder() will fix the first 8 pixels and last 8 pixels on a line.
-
-    for(int X=0;X<40;X++)
+    if (!ScreenON)
+        memset(P, BC, 256);
+    else
     {
-      if (lastT != *T) // Is this set of pixels different than the last one?
-      {
-          lastT=*T;
-          K=ChrGen[((int)*T<<3)+Offset];
-          P[0]=K&0x80? FC:BC;
-          P[1]=K&0x40? FC:BC;
-          P[2]=K&0x20? FC:BC;
-          P[3]=K&0x10? FC:BC;
-          P[4]=K&0x08? FC:BC;
-          P[5]=K&0x04? FC:BC;
-          // Save the data as we are likely to just repeat it...
-          word1 = *((u16*)(P+0));
-          word2 = *((u16*)(P+2));
-          word3 = *((u16*)(P+4));
-      }
-      else // No change so we can just blast repeat the 6 bytes (16-bits at at time). This occurs frequently and saves us time.
-      {
-          u16 *destPtr = (u16*)P;
-          *destPtr++ = word1;
-          *destPtr++ = word2;
-          *destPtr   = word3;
-      }
-      P+=6;T++;
-    }
+        T = ChrTab + (Y >> 3) * 40;
+        Offset = Y & 0x07;
 
-    memset(P, BGColor, 8);  // Fill the last 8 pixels with background color since the screen in TEXT mode is 240 pixels and needs the border filled
-  }
+        u8 lastT = ~(*T);
+
+        u32 fill = BC | (BC << 8) | (BC << 16) | (BC << 24);
+        ((u32 *)P)[0] = fill;
+        ((u32 *)P)[1] = fill;
+        P += 8;
+        
+        for (int X = 0; X < 40; X++)
+        {
+            if (lastT != *T)
+            {
+                lastT = *T;
+                K = ChrGen[((int)*T << 3) + Offset];
+
+                word1 = (K & 0x80 ? FC : BC) | ((u16)(K & 0x40 ? FC : BC) << 8);
+                word2 = (K & 0x20 ? FC : BC) | ((u16)(K & 0x10 ? FC : BC) << 8);
+                word3 = (K & 0x08 ? FC : BC) | ((u16)(K & 0x04 ? FC : BC) << 8);
+            }
+
+            u16 *destPtr = (u16 *)P;
+            *destPtr++ = word1;
+            *destPtr++ = word2;
+            *destPtr   = word3;
+
+            P += 6;
+            T++;
+        }
+
+        ((u32 *)P)[0] = fill;
+        ((u32 *)P)[1] = fill;
+    }
 }
 
 /** RefreshLine1() *******************************************/
@@ -507,54 +504,63 @@ ITCM_CODE void RefreshLine1(u8 uY)
 /*************************************************************/
 ITCM_CODE void RefreshLine2(u8 uY)
 {
-  u32 *P;
-  register byte K,BC,*T;
-  u16 J,I;
+    u32 *P;
+    register byte K, BC, *T;
+    u16 J;
 
-  P=(u32*)(XBuf+(uY<<8));
+    P = (u32 *)(XBuf + (uY << 8));
 
-  if (!ScreenON)
-    memset(P,BGColor,256);
-  else
-  {
-    u32 ptLow = 0; u32 ptHigh = 0;
-
-    J   = ((u16)((u16)uY&0xC0)<<5)+(uY&0x07);
-    T   = ChrTab+((u16)((u16)uY&0xF8)<<2);
-    u8 lastT = ~(*T);
-
-    for(int X=0;X<32;X++)
+    if (!ScreenON)
+        memset(P, BGColor, 256);
+    else
     {
-      if (lastT != *T) // Is this set of pixels different than the last one?
-      {
-          lastT = *T;
-          I     = (u16)lastT<<3;
-          BC    = ColTab[(J+I)&ColTabM];
-          K     = ChrGen[(J+I)&ChrGenM];
-          if (K)
-          {
-              ptLow  = lutTablehh[BC][K>>4];
-              ptHigh = lutTablehh[BC][K&0xF];
-          }
-          else // It's all background
-          {
-              ptLow = ptHigh = fastBackgroundLut[BC];
-          }
-      }
-      *P++ = ptLow;
-      *P++ = ptHigh;
-      T++;
-    }
+        u32 ptLow = 0;
+        u32 ptHigh = 0;
 
-    RefreshSprites(uY);
-  }
+        J = ((u16)(uY & 0xC0) << 5) + (uY & 0x07);
+        T = ChrTab + ((u16)(uY & 0xF8) << 2);
+
+        u8 lastT = ~(*T);
+
+        for (int X = 0; X < 32; X++)
+        {
+            u8 currentT = *T;
+
+            if (lastT != currentT)
+            {
+                lastT = currentT;
+
+                u16 Index = J + ((u16)currentT << 3);
+
+                BC = ColTab[Index & ColTabM];
+                K  = ChrGen[Index & ChrGenM];
+
+                if (K)
+                {
+                    ptLow  = lutTablehh[BC][K >> 4];
+                    ptHigh = lutTablehh[BC][K & 0x0F];
+                }
+                else
+                {
+                    ptLow = ptHigh = fastBackgroundLut[BC];
+                }
+            }
+
+            *P++ = ptLow;
+            *P++ = ptHigh;
+
+            T++;
+        }
+
+        RefreshSprites(uY);
+    }
 }
 
 /** RefreshLine3() *******************************************/
 /** Refresh line Y (0..191) of SCREEN3, including sprites   **/
-/** in this line.                                           **/
+/** in this line. Kept out of ITCM_CODE as it's rarely used.**/
 /*************************************************************/
-ITCM_CODE void RefreshLine3(u8 uY)
+void RefreshLine3(u8 uY)
 {
   byte X,K,Offset;
   byte *P,*T;
@@ -651,11 +657,11 @@ ITCM_CODE byte Write9918(u8 iReg, u8 value)
         VRAMMask    = TMS9918_VRAMMask;
         ScrMode=newMode;
         RefreshLine = SCR[ScrMode].Refresh;
-        ChrTab=pVDPVidMem+(((int)(VDP[2]&SCR[ScrMode].R2)<<10)&VRAMMask);
-        ColTab=pVDPVidMem+(((int)(VDP[3]&SCR[ScrMode].R3)<<6)&VRAMMask);
-        ChrGen=pVDPVidMem+(((int)(VDP[4]&SCR[ScrMode].R4)<<11)&VRAMMask);
-        SprTab=pVDPVidMem+(((int)(VDP[5]&SCR[ScrMode].R5)<<7)&VRAMMask);
-        SprGen=pVDPVidMem+(((int)(VDP[6]&SCR[ScrMode].R6)<<11)&VRAMMask);
+        ChrTab=VDP_Memory+(((int)(VDP[2]&SCR[ScrMode].R2)<<10)&VRAMMask);
+        ColTab=VDP_Memory+(((int)(VDP[3]&SCR[ScrMode].R3)<<6)&VRAMMask);
+        ChrGen=VDP_Memory+(((int)(VDP[4]&SCR[ScrMode].R4)<<11)&VRAMMask);
+        SprTab=VDP_Memory+(((int)(VDP[5]&SCR[ScrMode].R5)<<7)&VRAMMask);
+        SprGen=VDP_Memory+(((int)(VDP[6]&SCR[ScrMode].R6)<<11)&VRAMMask);
 
         ChrTabM = ((int)(VDP[2]|(u8)~SCR[ScrMode].M2)<<10)|0x03FF;
         ColTabM = ((int)(VDP[3]|(u8)~SCR[ScrMode].M3)<<6) |0x003F;
@@ -668,23 +674,23 @@ ITCM_CODE byte Write9918(u8 iReg, u8 value)
 
       break;
     case  2:
-      ChrTab=pVDPVidMem+(((int)(value&SCR[ScrMode].R2)<<10)&VRAMMask);
+      ChrTab=VDP_Memory+(((int)(value&SCR[ScrMode].R2)<<10)&VRAMMask);
       ChrTabM = ((int)(value|(u8)~SCR[ScrMode].M2)<<10)|0x03FF;
       break;
     case  3:
-      ColTab=pVDPVidMem+(((int)(value&SCR[ScrMode].R3)<<6)&VRAMMask);
+      ColTab=VDP_Memory+(((int)(value&SCR[ScrMode].R3)<<6)&VRAMMask);
       ColTabM = ((int)(value|(u8)~SCR[ScrMode].M3)<<6)|0x003F;
       break;
     case  4:
-      ChrGen=pVDPVidMem+(((int)(value&SCR[ScrMode].R4)<<11)&VRAMMask);
+      ChrGen=VDP_Memory+(((int)(value&SCR[ScrMode].R4)<<11)&VRAMMask);
       ChrGenM = ((int)(value|(u8)~SCR[ScrMode].M4)<<11)|0x07FF;
       break;
     case  5:
-      SprTab=pVDPVidMem+(((int)(value&SCR[ScrMode].R5)<<7)&VRAMMask);
+      SprTab=VDP_Memory+(((int)(value&SCR[ScrMode].R5)<<7)&VRAMMask);
       SprTabM = ((int)(value|(u8)~SCR[ScrMode].M5)<<7)|0x007F;
       break;
     case  6:
-      SprGen=pVDPVidMem+(((int)(value&SCR[ScrMode].R6)<<11)&VRAMMask);
+      SprGen=VDP_Memory+(((int)(value&SCR[ScrMode].R6)<<11)&VRAMMask);
       break;
     case  7:
       FGColor=value>>4;
@@ -715,7 +721,7 @@ ITCM_CODE byte Write9918(u8 iReg, u8 value)
 ITCM_CODE byte RdData9918(void)
 {
   byte data = VDPDlatch;
-  VDPDlatch = pVDPVidMem[VAddr];
+  VDPDlatch = VDP_Memory[VAddr];
   VAddr     = (VAddr+1)&0x3FFF;
   VDPCtrlLatch = 0;
 
@@ -742,7 +748,7 @@ ITCM_CODE void WrCtrl9918(byte value)
     {
         if (Write9918(value&0x07,VAddr&0x00FF)) TMS9901_RaiseVDPInterrupt();       // Might generate an IRQ if we end up enabling interrupts and VBlank set
     }
-    else if (!(value & 0x40)) {VDPDlatch = pVDPVidMem[VAddr]; VAddr = (VAddr+1)&0x3FFF;} // As long as we're not read inhibited (either uppper 2 bits set), read ahead
+    else if (!(value & 0x40)) {VDPDlatch = VDP_Memory[VAddr]; VAddr = (VAddr+1)&0x3FFF;} // As long as we're not read inhibited (either uppper 2 bits set), read ahead
   }
   else  // Write the low byte of the video address / control register
   {
@@ -772,8 +778,8 @@ ITCM_CODE byte RdCtrl9918(void)
 /** screen buffer. Loop9918() returns 1 if an interrupt is  **/
 /** to be generated, 0 otherwise.                           **/
 /*************************************************************/
-u8 frameSkipIdx __attribute__((section(".dtcm"))) = 0;
-u8 frameSkip[3] __attribute__((section(".dtcm"))) = {0xFF, 0x03, 0x01};   // Frameskip OFF, Light, Agressive
+u32 frameSkipIdx __attribute__((section(".dtcm"))) = 0;
+u32 frameSkip[3] __attribute__((section(".dtcm"))) = {0xFFFFFFFF, 0x00000003, 0x0000000001};   // Frameskip OFF, Light, Aggressive
 
 u16 tms_num_lines  __attribute__((section(".dtcm"))) = TMS9918_LINES;
 u16 tms_start_line __attribute__((section(".dtcm"))) = TMS9918_START_LINE;
@@ -870,15 +876,15 @@ void Reset9918(void)
     VDP[5] = 0x36;                      // Default for sprite attribute table base address
     VDP[6] = 0x07;                      // Default for sprite generator table base address
     VDP[7] = 0x00;                      // FG color and BG color both 0x00 to start
-    memset(pVDPVidMem, 0x00, 0x4000);   // Reset Video memory
+    memset(VDP_Memory, 0x00, 0x4000);   // Reset Video memory
     VDPCtrlLatch=0;                     // VDP control latch (flip-flop)
     VDPStatus=0x00;                     // VDP status register
     VAddr = 0x0000;                     // VDP address register
     FGColor=BGColor=0;                  // Fore/Background color
     ScrMode=0;                          // Current screenmode
     CurLine=0;                          // Current scanline
-    ChrTab=ColTab=ChrGen=pVDPVidMem;    // VDP tables (screen)
-    SprTab=SprGen=pVDPVidMem;           // VDP tables (sprites)
+    ChrTab=ColTab=ChrGen=VDP_Memory;    // VDP tables (screen)
+    SprTab=SprGen=VDP_Memory;           // VDP tables (sprites)
     VDPDlatch = 0;                      // VDP Data latch
 
     ChrGenM = 0x3FFF;                   // Full mask by default
@@ -906,7 +912,26 @@ void Reset9918(void)
     }
     else // Use "normal" default values
     {
-        scan_collisions_every = (isDSiMode() ? 32 : 64);  // Reasonable values for DSi vs DS-Lite/Phat on how often to check for collisions
+        scan_collisions_every = (isDSiMode() ? 32 : 80);  // Reasonable values for DSi vs DS-Lite/Phat on how often to check for collisions
+    }
+    
+    // DSi/XL/LL does not need frameskip ever...
+    if (isDSiMode())
+    {
+        myConfig.frameSkip = 0;
+    }
+    else // DS-Lite uses Frameskip for more complex games...
+    {
+        // Any of the complex emulation will require light frameskip on the DS-Lite/Phat...
+        if ((myConfig.machineType >= MACH_TYPE_SAMS_1MB) || (myConfig.cartType == CART_TYPE_SUPERCART) ||
+            (myConfig.cartType == CART_TYPE_PAGEDCRU) || (myConfig.RAMMirrors))
+        {
+            myConfig.frameSkip = 1;
+        }
+        else // Normal games don't require any frameskip...
+        {
+            myConfig.frameSkip = 0;
+        }
     }
 
     // ---------------------------------------------------------------

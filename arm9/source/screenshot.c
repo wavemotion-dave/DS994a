@@ -47,14 +47,10 @@ bool screenshotbmp(const char* filename) {
     REG_DISPCAPCNT = DCAP_BANK(DCAP_BANK_VRAM_D) | DCAP_SIZE(DCAP_SIZE_256x192) | DCAP_ENABLE;
     while(REG_DISPCAPCNT & DCAP_ENABLE);
 
-    // ---------------------------------------------------------------
-    // This is 100K off the back end of the shared memory pool.
-    // The DSi doesn't use this pool otherwise so it's fine and
-    // for the DS-Lite/Phat, the only possibility is if they are
-    // using a SAMS enabled game and they require the memory
-    // in the last 100K area... in which case this will not end well.
-    // ---------------------------------------------------------------
-    u8 *temp = (u8*)(SharedMemBuffer + (668*1024));
+    // ------------------------------------------------------------------
+    // Re-use the shared CompressBuffer which is 128K and plenty big...
+    // ------------------------------------------------------------------
+    u8 *temp = (u8*)(CompressBuffer);
 
     if(!temp) {
         fclose(file);

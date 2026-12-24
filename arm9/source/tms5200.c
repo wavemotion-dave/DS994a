@@ -25,6 +25,7 @@
 // =====================================================================================
 #include <nds.h>
 #include <string.h>
+#include "DS99.h"
 #include "tms5200.h"
 
 #define QSIZE   8           // Frame queue (power of 2)
@@ -34,8 +35,6 @@ typedef struct
     u8 energy, pitch, k[10];    // Table indices
     u8 start;                   // First frame of a new phrase
 } Frame_t;
-
-u8 SpeechROM[SPEECH_ROM_SIZE];
 
 static struct               // Chip side
 {
@@ -103,7 +102,7 @@ static u32 ReadBits(int n)
         u32 byte = 0;
         if (!chip.external)
         {
-            byte = (chip.address < SPEECH_ROM_SIZE) ? SpeechROM[chip.address] : 0xFF;  // 0xFF = stop code
+            byte = (chip.address < SPEECH_ROM_SIZE) ? SPEECH_ROM[chip.address] : 0xFF;  // 0xFF = stop code
         }
         else if (chip.count) byte = chip.fifo[chip.head];
 
@@ -340,7 +339,7 @@ void tms5200_mix(s16 *dest, int frames)
 // ------------------------------------------------------------------------------------
 // Save complete TMS5200 state
 // Caller must ensure the audio mixer and emulation are not running concurrently.
-// SpeechROM is not included (it is assumed to remain loaded).
+// SPEECH_ROM[] is not included (it is assumed to remain loaded).
 // ------------------------------------------------------------------------------------
 void tms5200_save_state(void *buffer)
 {

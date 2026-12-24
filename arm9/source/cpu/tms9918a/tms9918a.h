@@ -67,13 +67,14 @@ extern u8 TMS9918A_palette[16*3];
 extern tScrMode SCR[MAXSCREEN+1];
 
 extern u32   debug[];   // For debugging on the DS... 
+extern u32   DX, DY;
 
 extern void RefreshLine0(u8 uY);
 extern void RefreshLine1(u8 uY);
 extern void RefreshLine2(u8 uY);
 extern void RefreshLine3(u8 uY);
 
-extern u8 pVDPVidMem[];
+extern u8 VDP_Memory[0x4000];
 
 extern u8 VDPDlatch;
 extern u16 VAddr;
@@ -86,7 +87,7 @@ extern void WrCtrl9918(byte value);
 /*************************************************************/
 inline void WrData9918(byte V)  // This one is used frequently so we try to inline it
 {
-    VDPDlatch = pVDPVidMem[VAddr] = V;
+    VDPDlatch = VDP_Memory[VAddr] = V;
     VAddr     = (VAddr+1)&0x3FFF;
     VDPCtrlLatch = 0;
 }

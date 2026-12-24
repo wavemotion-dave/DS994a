@@ -5,6 +5,7 @@ Running it requires the TI BIOS ROMs in the /roms/bios or /roms/ti99 directory.
 See BIOS files further down for the ones you need.
 
 ![TI99/4a Screen](png/ti.bmp)
+![TI99/Splash](arm9/gfx_data/pdev_bg0.png)
 
 # Donations Welcome (but never required!)
 
@@ -15,10 +16,10 @@ These hobby emulators have been a labor of love. An embarrassing amount of devel
 Features :
 -----------------------
 * Games and programs run at or near full speed across the spectrum of DS hardware (though the emulator targets the DSi / XL for optimum performance)
-* Cart loads up to 8192K (8MB) on the DSi and 512K on the DS using standard TI99 bankswitching (+40K of GROM beyond the 24K Console GROM)
+* Cart loads up to 8192K (8MB) on the DSi and 1024K on the DS using standard TI99 bankswitching (+40K of GROM beyond the 24K Console GROM)
 * Mixed mode C/D/G/8/9 files supported as well as the MESS/MAME .RPK (Rom PacKs) format
 * 32K RAM Expansion built-into the base console emulation
-* SAMS at full 1MB/2MB/4MB or 8MB for the DSi (and above) and 512K for the older DS/DS-Lite units
+* SAMS at full 1MB/2MB/4MB or 8MB for the DSi (and above) and 1024K for the older DS/DS-Lite units
 * MBX, Mini-Mem and Super Carts supported with extra RAM. Use Options to select cart type
 * Save and Load State (one slot per game)
 * High score saving for up to 10 scores per game
@@ -43,6 +44,9 @@ The SN76496 sound core is from FluBBa and is used with permission.
 The lowzip library and yxml parser are used following the generous MIT licences they 
 were released under.
 
+lzav compression (for save states) is Copyright (c) 2023-2025 Aleksey 
+Vaneev and used by permission of the generous MIT license.
+
 The TI9918A code came from Marat Fayzullin (ColEM) and retains Marat's original copyright
 statement. Do not use any of that code without trying to contact Marat.
 
@@ -51,7 +55,7 @@ Tursi's Classic99 emulator - especially in the status bits handling and some
 of the more tricky opcode algorithms so they run correctly. This is used with permission 
 and with great thanks!
 
-The TMS5200 speech core (tms5200.c and its tables) is derived from MAME and is covered by the BSD 3-Clause license below, not by the terms in the following paragraph.
+The TMS5200 speech core (tms5200.c and its tables) is derived from MAME and is covered by the BSD 3-Clause license below, not by the terms in the paragraph further below.
 
 ```
 Copyright (c) Frank Palazzolo, Aaron Giles, Jonathan Gevaryahu, Raphael Nabet, Couriersud, Michael Zapf
@@ -129,7 +133,6 @@ Known Issues :
 * TI Speech: the Read-and-Branch command is not yet supported, and speech from the built-in vocabulary is silent without spchrom.bin. A phrase in progress is not kept in save states.
 * MBX-only games (Championship Baseball, I'm Hiding and Terry's Turtle Adventures) will not run as the full MBX system is not emulated (other MBX-optional titles with 1K of RAM work fine: e.g. Bigfoot, Superfly, etc).
 * Super Cart RAM (mapped in at >6000) works fine but is not persisted (i.e. it's not "battery backed"). However, if you Save/Restore state, that RAM will be preserved/restored.
-* Save/Restore state will not save the mounted state of the disk drives... so before you restore a game that uses disk access, be sure to mount any disks you need.
 
 File Types Supported :
 -----------------------
@@ -137,7 +140,7 @@ DS994a supports the following file types:
 * Files whose base filename ends in C/D/G files also known as 'mixed mode'. If there is a 'D' file, it must be exactly 8K. C is the main binary and G is the GROM binary. If a C/D/G file is detected, only the C (or G if it's GROM-only) will be shown in the file listing.
 * Files whose base filename ends in '9' or '3' are considered "inverted" files and the banks will be swapped appropriately.
 * Files whose base filename ends in '0' is considered a system GROM and can be used to replace the standard console GROMs (e.g. Son of Board).
-* All other files are considered '8' files which is non-inverted banking up to 8192K (8MB) for the DSi and up to 512K for the older DS hardware.
+* All other files are considered '8' files which is non-inverted banking up to 8192K (8MB) for the DSi and up to 1024K for the older DS hardware.
 * There is a limit of 512 ROM files per directory and 256 DSK images per directory. You can have as many directories as you wish.
 * Filenames are limited to 128 characters. Shorten your ROM filenames if you run into this.
 * As of version 2.0, the MAME/MESS .rpk (ROM PacK) format is also supported - these are single file archives that contain the ROMs and a layout.xml file that describes where the ROMs get loaded and how any banking might work.
@@ -209,7 +212,7 @@ There are also some special keys that are always available:
 
 Memory/System Configurations :
 -----------------------
-By default each game is configured to run on a 32K expanded system which runs 99% of all TI99/4a games. The SAMS support must be enabled on a per-game basis (you can also set to have the SAMS support enabled globally). Be aware - the SAMS handling does require a more accurate emulation core and will slow down the emulation by almost 15%.  That's fine for the DSi (or better) with the 2X CPU speed but my recommendation is to use the default 32K expanded system for virtually all games and only enable the SAMS support for the few things that need it.
+By default each game is configured to run on a 32K expanded system which runs 99% of all TI99/4a games. The SAMS support must be enabled on a per-game basis (you can also set to have the SAMS support enabled globally). Be aware - the SAMS handling does require a more accurate emulation core and will slow down the emulation by almost 10%.  That's fine for the DSi (or better) with the 2X CPU speed but my recommendation is to use the default 32K expanded system for virtually all games and only enable the SAMS support for the few things that need it.
 
 To complicate things further, there is also a setting for Mini-Memory (4K of RAM mapped at 7000h) and SuperCart (8K or 32K of RAM mapped at 6000h to 7FFFh).  There are a few games that need this extra 8K of memory to operate (mostly a few of the complex Infocom games).  Those games are often identified with a _SC at the end of the filename. To use those games, you would load with the Editor-Assembler (EA) module and change the Cart Type to 'Super Cart'. Since the EA cart loads into GROM space, it can allocate that extra 8K of RAM for use by the program. You would then load your program requiring SuperCart memory via EA option '5' and specifying DSK1.FILENAME
 
@@ -263,7 +266,7 @@ On the DSi using this new mode renders those games really bright and visible.
 The DSi XL/LL has a slower refresh on the LCD and it more closely approximates the old tube TVs... 
 so blend mode is not needed for the XL/LL models.
 
-However! Using blend mode comes at a 15% CPU cost!! The DSi can handle it... the DS-LITE/PHAT might
+However! Using blend mode comes at a 10% CPU cost!! The DSi can handle it... the DS-LITE/PHAT might
 struggle a bit on more complicated games. 
 
 So my recommendation is as follows:
@@ -300,13 +303,20 @@ And then move the soundbank.h file to the arm9/source directory
 
 Versions :
 -----------------------
-Upcoming:
+V3.0: 24-Dec-2026 by wavemotion-dave:
 * Real TI Speech Synthesizer (TMS5200) emulation replaces the built-in speech samples.
 * Removed unused Wi-Fi code from the ARM7.
 * SN sound chip silence is now zero to eliminate pops/clicks and improve mixing with speech synthesis.
 * DS-Lite now supports 1MB cart size max.
 * DS-Lite now supports 1MB of SAMS (if 1MB SAMS enabled, max cart size drops to 512K).
 * Fixed cart-based CRU banking - allows those odd Databiotics carts to run.
+* New icon-based main-menu and mini-menu interface for more intuitive system operation.
+* Save state is now compressed using LZAV compression.
+* Restore state now loads back the original cart and disks if they are still in the old locations.
+* Frame Blend is faster - instead of a 15% CPU hit, it's only 10% now.
+* Frameskip on DS-Lite eliminated for non-SAMS games. Only light frameskip (show 3/4 frames) enabled for SAMS heavy games.
+* Slide-n-Glide joystick option added to help with hairpin cornering on many games.
+* High-Score memory optimization to free up more resources for future expansion.
 * Optimized and improved many aspects under the hood as time permitted...
 
 V2.9: 16-Feb-2026 by wavemotion-dave

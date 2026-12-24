@@ -6,3 +6,5 @@ arm9/build/
 *.elf
 
 empty2k.bin
+
+arm9/DS994a.asm

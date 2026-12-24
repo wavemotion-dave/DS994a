@@ -45,6 +45,7 @@
 #include "splash.h"
 #include "screenshot.h"
 #include "speech.h"
+#include "speech_vocab.h"
 #include "tms5200.h"
 #include "soundbank.h"
 #include "soundbank_bin.h"
@@ -52,11 +53,12 @@
 // --------------------------------------------------------------------------
 // A small bank of 32-bit debug registers we can use for profiling or other
 // sundry debug purposes. Pressing X when loading a game shows the debug
-// registers. It's amazing how incredibly useful this proves to be mostly 
+// registers. It's amazing how incredibly useful this proves to be mostly
 // to debug problems with the emulator not being accurate enough to handle
 // carts that do "unusual" (but never wrong) things.
 // --------------------------------------------------------------------------
 u32 debug[0x10]     __attribute__((section(".dtcm")));
+u32 DX, DY;
 
 // ---------------------------------------------------------------------------------------
 // The master sound chip for the TI99. The SN sound chip is the same as the TI9919 chip.
@@ -77,7 +79,7 @@ u8  debug_screen = 0;
 // ------------------------------------------------------------------------------------------------
 u8 bTIBIOSFound      = false;
 u8 bTIDISKFound      = false;
-extern u8 bSpeechRomLoaded;
+u8 bTISPCHFound      = false;
 
 u8 soundEmuPause     __attribute__((section(".dtcm"))) = 1;       // Set to 1 to pause (mute) sound, 0 is sound unmuted (sound channels active)
 
@@ -402,7 +404,7 @@ void ResetTI(u8 bInitDisks)
   // Ensure we are reading status byte for speech carts
   // ----------------------------------------------------
   SpeechInit();
-    
+
   // --------------------------------------------------
   // SAMS support... up to 512K for DS and 1MB for DSi
   // --------------------------------------------------
@@ -460,7 +462,7 @@ void ResetTI(u8 bInitDisks)
       disk_init();
       disk_drive_select = DSK1; // Start with DSK1
   }
-  
+
   // ------------------------------------------------
   // Make sure the p-code emulation is initialized.
   // ------------------------------------------------
@@ -470,6 +472,7 @@ void ResetTI(u8 bInitDisks)
   // And reset our debugger registers on every new load
   // ---------------------------------------------------
   memset(debug, 0x00, sizeof(debug));
+  DX=DY=0;
 }
 
 void __attribute__ ((noinline))  DisplayStatusLine(bool bForce)
@@ -484,7 +487,7 @@ void __attribute__ ((noinline))  DisplayStatusLine(bool bForce)
     if (last_pal_mode != myConfig.isPAL)
     {
         last_pal_mode = myConfig.isPAL;
-        DS_Print(29,0,6, myConfig.isPAL ? "PAL":"   ");
+        DS_Print(29,0,0, myConfig.isPAL ? "PAL":"   ");
     }
 
     // ----------------------------------------------------------
@@ -498,7 +501,7 @@ void __attribute__ ((noinline))  DisplayStatusLine(bool bForce)
             if (Disk[drive].driveWriteCounter)
             {
                 sprintf(tmpBuf, "DISK %d WRITE", drive+1);
-                DS_Print(11,0,6, tmpBuf);
+                DS_Print(11,0,0, tmpBuf);
                 if (globalConfig.floppySound)
                 {
                     if (++floppy_sfx_dampen & 1) mmEffect(SFX_FLOPPY);
@@ -509,7 +512,7 @@ void __attribute__ ((noinline))  DisplayStatusLine(bool bForce)
                 // Persist the disk - write it back to the SD card
                 SoundPause();
                 disk_write_to_sd(drive);
-                DS_Print(11,0,6, "            ");
+                DS_Print(11,0,0, "            ");
                 SoundUnPause();
                 floppy_sfx_dampen = 0;
             }
@@ -520,7 +523,7 @@ void __attribute__ ((noinline))  DisplayStatusLine(bool bForce)
             if (Disk[drive].driveReadCounter)
             {
                 sprintf(tmpBuf, "DISK %d READ ", drive+1);
-                DS_Print(11,0,6, tmpBuf);
+                DS_Print(11,0,0, tmpBuf);
                 if (globalConfig.floppySound)
                 {
                     if (++floppy_sfx_dampen & 1) mmEffect(SFX_FLOPPY);
@@ -528,7 +531,7 @@ void __attribute__ ((noinline))  DisplayStatusLine(bool bForce)
             }
             else
             {
-                 DS_Print(11,0,6, "            ");
+                 DS_Print(11,0,0, "            ");
                  floppy_sfx_dampen = 0;
             }
         }
@@ -539,28 +542,28 @@ void __attribute__ ((noinline))  DisplayStatusLine(bool bForce)
     // ------------------------------------------
     if(tms9901.Keyboard[TMS_KEY_FUNCTION] == 1)
     {
-        DS_Print(0,0,6, "FCTN");
+        DS_Print(0,0,0, "FCTN");
         bShiftKeysBlanked = 0;
     }
     else
     {
         if(tms9901.Keyboard[TMS_KEY_SHIFT] == 1)
         {
-            DS_Print(0,0,6, "SHFT");
+            DS_Print(0,0,0, "SHFT");
             bShiftKeysBlanked = 0;
         }
         else
         {
             if(tms9901.Keyboard[TMS_KEY_CONTROL] == 1)
             {
-                DS_Print(0,0,6, "CTRL");
+                DS_Print(0,0,0, "CTRL");
                 bShiftKeysBlanked = 0;
             }
             else
             {
                 if (!bShiftKeysBlanked)
                 {
-                    DS_Print(0,0,6, "     ");
+                    DS_Print(0,0,0, "     ");
                     bShiftKeysBlanked = 1;
                 }
             }
@@ -572,7 +575,7 @@ void __attribute__ ((noinline))  DisplayStatusLine(bool bForce)
         // -------------------------------------------------------------
         if(tms9901.CapsLock)
         {
-            DS_Print((myConfig.overlay == 2) ? 23:2,23,6, "@");
+            DS_Print((myConfig.overlay == 2) ? 23:2,23,0, "@");
             bCapsKeysBlanked = 0;
         }
         else
@@ -629,7 +632,7 @@ void ShowDiskListing(void)
     // Clear the screen...
     for (u8 i=0; i<20; i++)
     {
-        DS_Print(1,3+i,6, "                                ");
+        DS_Print(1,3+i,0, "                                ");
     }
 
     while (keysCurrent()) WAITVBL; // While any key is pressed...
@@ -643,8 +646,8 @@ void ShowDiskListing(void)
     }
 
     u8 idx=0;
-    DS_Print(5,0,6,      "=== DISK CONTENTS ===");
-    DS_Print(1,23,6,     "PRESS A TO PUT IN PASTE BUFFER");
+    DS_Print(5,0,0,      "=== DISK CONTENTS ===");
+    DS_Print(1,23,0,     "PRESS A TO PUT IN PASTE BUFFER");
 
     if (Disk[disk_drive_select].isMounted)
     {
@@ -679,9 +682,9 @@ void ShowDiskListing(void)
                 for (u8 i=0; i<dsk_num_files; i++)
                 {
                     u16 filesize = dsk_listing[i+0].filesize;
-                    
+
                     // -----------------------------------------------------------------------------
-                    // Try to be smart about how to display the files... if not many files, center 
+                    // Try to be smart about how to display the files... if not many files, center
                     // the column of filenames. If more files, space them out across two columns...
                     // -----------------------------------------------------------------------------
                     if (dsk_num_files <= MAX_FILES_PER_DSK/2)
@@ -700,13 +703,13 @@ void ShowDiskListing(void)
                 last_sel = sel;
             }
             u8 auto_repeat = 0;
-            if (key != 0) while (key == keysCurrent()) 
+            if (key != 0) while (key == keysCurrent())
             {
                 WAITVBL;
                 if (++auto_repeat > 2) break; // Auto-repeat
             } // wait for release
         }
-        
+
         // A puts the filename into the paste buffer... B will just exit
         if (key == KEY_A)
         {
@@ -736,7 +739,7 @@ void DiskMenuShow(bool bClearScreen, u8 sel)
         DrawCleanBackground();
     }
 
-    DS_Print(8,6,6,                                                 " TI DISK MENU ");
+    DS_Print(8,6,0, " TI DISK MENU ");
     sprintf(tmpBuf, " MOUNT   DSK%d ", disk_drive_select+1); DS_Print(8,8+disk_menu_items,(sel==disk_menu_items)?2:0,  tmpBuf);  disk_menu_items++;
     sprintf(tmpBuf, " UNMOUNT DSK%d ", disk_drive_select+1); DS_Print(8,8+disk_menu_items,(sel==disk_menu_items)?2:0,  tmpBuf);  disk_menu_items++;
     sprintf(tmpBuf, " LIST    DSK%d ", disk_drive_select+1); DS_Print(8,8+disk_menu_items,(sel==disk_menu_items)?2:0,  tmpBuf);  disk_menu_items++;
@@ -857,12 +860,12 @@ void DiskMenu(void)
             {
                   if (Disk[disk_drive_select].isMounted)
                   {
-                      DS_Print(7,3,6, "BACKUP DISK...");
+                      DS_Print(7,3,0, "BACKUP DISK...");
                       disk_backup_to_sd(disk_drive_select);
-                      DS_Print(7,3,6, "BACKUP DISK...OK");
+                      DS_Print(7,3,0, "BACKUP DISK...OK");
                       WAITVBL;WAITVBL;WAITVBL;
                       DiskMenuShow(true, menuSelection);
-                      DS_Print(7,3,6, "               ");
+                      DS_Print(7,3,0, "               ");
                   }
             }
             if (menuSelection == 6) // CREATE BLANK
@@ -980,7 +983,6 @@ u8 MiniMenu(void)
             bDone = true;
         }
     }
-    WAITVBL;
   }
 
   while ((keysCurrent() & (KEY_TOUCH | MINI_EXIT_KEYS))!=0);
@@ -999,7 +1001,7 @@ u8 MiniMenu(void)
 // The debugger has a few different 'pages' that we can display - including some basic memory
 // dumps that will show contents of various memory ranges. We don't show everything - this
 // isn't meant to be a full-fledged debugger... it's mostly used when some cart/program isn't
-// running right for the emulator and it can help shed light on why that might be... If you 
+// running right for the emulator and it can help shed light on why that might be... If you
 // want a full-featured debugger, try Classic99 which has some great features for developers.
 // -------------------------------------------------------------------------------------------
 u8 CheckDebugerInput(u16 iTy, u16 iTx)
@@ -1081,8 +1083,8 @@ u8 CheckKeyboardInput(u16 iTy, u16 iTx)
         else if ((iTx >= 147) && (iTx < 167))  {tms9901.Keyboard[TMS_KEY_J]=1;      if (!bKeyClick) bKeyClick=1;}
         else if ((iTx >= 167) && (iTx < 189))  {tms9901.Keyboard[TMS_KEY_K]=1;      if (!bKeyClick) bKeyClick=1;}
         else if ((iTx >= 189) && (iTx < 208))  {tms9901.Keyboard[TMS_KEY_L]=1;      if (!bKeyClick) bKeyClick=1;}
-        else if ((iTx >= 208) && (iTx < 231))  {tms9901.Keyboard[TMS_KEY_SEMI]=1;   if (!bKeyClick) bKeyClick=1;}
-        else if ((iTx >= 231) && (iTx < 256))  {tms9901.Keyboard[TMS_KEY_ENTER]=1;  if (!bKeyClick) bKeyClick=1;}
+        else if ((iTx >= 208) && (iTx < 229))  {tms9901.Keyboard[TMS_KEY_SEMI]=1;   if (!bKeyClick) bKeyClick=1;}
+        else if ((iTx >= 229) && (iTx < 256))  {tms9901.Keyboard[TMS_KEY_ENTER]=1;  if (!bKeyClick) bKeyClick=1;}
     }
     else if ((iTy >= 119) && (iTy < 155))       // Row 4 (ZXCV row)
     {
@@ -1227,11 +1229,11 @@ void  __attribute__ ((noinline)) DisplayFrameCounter(u16 emuFps)
     tmpBuf[1] = '0' + (emuFps%100) / 10;
     tmpBuf[2] = '0' + (emuFps%100) % 10;
     tmpBuf[3] = 0;
-    DS_Print(0,0,6,tmpBuf);
+    DS_Print(0,0,0,tmpBuf);
 }
 
 // ----------------------------------------------------------------------
-// Reset the main timers used to drive the emulation and reset the 
+// Reset the main timers used to drive the emulation and reset the
 // frame counter. Done when we start emulation and when we 'soft reset'
 // ----------------------------------------------------------------------
 void ResetTimers(void)
@@ -1263,7 +1265,7 @@ void __attribute__ ((noinline)) ds99_main_setup(void)
 
   TI99SetPal();
   TI99Run();
-  
+
   // Reset emulator related timers and frame counters
   ResetTimers();
 
@@ -1287,7 +1289,7 @@ void ds99_clear_debugger(void)
 {
     for (u8 idx=0; idx<19; idx++)
     {
-        DS_Print(0,1+idx,6,"                                ");
+        DS_Print(0,1+idx,0,"                                ");
     }
     WAITVBL;WAITVBL;WAITVBL;WAITVBL;WAITVBL;WAITVBL;
 }
@@ -1317,67 +1319,67 @@ void __attribute__ ((noinline)) ds99_show_debugger(void)
         for (idx=0; idx < (tms9900.accurateEmuFlags ? 12:16); idx++)
         {
             sprintf(tmpBuf, "%-7u %04X", debug[idx], debug[idx]&0x0000FFFF);
-            DS_Print(20,1+idx,6,tmpBuf);
+            DS_Print(20,1+idx,0,tmpBuf);
         }
         idx++;
         if (tms9900.accurateEmuFlags)
         {
             extern u32 idle_counter;
-            sprintf(tmpBuf, "TimerSt %04X", tms9901.TimerStart);    DS_Print(20,idx++,6,tmpBuf);
-            sprintf(tmpBuf, "TimerCo %04X", tms9901.TimerCounter);  DS_Print(20,idx++,6,tmpBuf);
-            sprintf(tmpBuf, "IdleCo  %04X", idle_counter & 0xFFFF); DS_Print(20,idx++,6,tmpBuf);
+            sprintf(tmpBuf, "TimerSt %04X", tms9901.TimerStart);    DS_Print(20,idx++,0,tmpBuf);
+            sprintf(tmpBuf, "TimerCo %04X", tms9901.TimerCounter);  DS_Print(20,idx++,0,tmpBuf);
+            sprintf(tmpBuf, "IdleCo  %04X", idle_counter & 0xFFFF); DS_Print(20,idx++,0,tmpBuf);
             idx++;
         }
         sprintf(tmpBuf, "ILOP: %c %04X", (tms9900.illegalOPs ? 'Y':'N'), tms9900.lastIllegalOP);
-        DS_Print(20,idx++,6,tmpBuf);
+        DS_Print(20,idx++,0,tmpBuf);
         if (tms9900.illegalOPs)
         {
             sprintf(tmpBuf, "ILOP: %6d", tms9900.illegalOPs);
-            DS_Print(20,idx,6,tmpBuf);
+            DS_Print(20,idx,0,tmpBuf);
         }
 
         // Sound Register debug
         idx = 1;
         sprintf(tmpBuf, "SN0 %04X %04X %04X", snti99.ch0Frq, snti99.ch0Reg, snti99.ch0Att);
-        DS_Print(0,idx++,6,tmpBuf);
+        DS_Print(0,idx++,0,tmpBuf);
         sprintf(tmpBuf, "SN1 %04X %04X %04X", snti99.ch1Frq, snti99.ch1Reg, snti99.ch1Att);
-        DS_Print(0,idx++,6,tmpBuf);
+        DS_Print(0,idx++,0,tmpBuf);
         sprintf(tmpBuf, "SN2 %04X %04X %04X", snti99.ch2Frq, snti99.ch2Reg, snti99.ch2Att);
-        DS_Print(0,idx++,6,tmpBuf);
+        DS_Print(0,idx++,0,tmpBuf);
         sprintf(tmpBuf, "NOI %04X %04X %04X", snti99.ch3Frq, snti99.ch3Reg, snti99.ch3Att);
-        DS_Print(0,idx++,6,tmpBuf);
+        DS_Print(0,idx++,0,tmpBuf);
         idx++;
 
         // Video Chip (VDP) debug
         sprintf(tmpBuf, "VDP %02X %02X %02X %02X %2s", VDP[0], VDP[1], VDP[2], VDP[3], VDP_Mode_Str[TMS9918_Mode]);
-        DS_Print(0,idx++,6,tmpBuf);
+        DS_Print(0,idx++,0,tmpBuf);
         sprintf(tmpBuf, "VDP %02X %02X %02X %02X %-3s", VDP[4], VDP[5], VDP[6], VDP[7], (TMS9918_VRAMMask == 0xFFF) ? "4K":"16K");
-        DS_Print(0,idx++,6,tmpBuf);
+        DS_Print(0,idx++,0,tmpBuf);
         sprintf(tmpBuf, "VDP AD=%04X  ST=%02X", VAddr, VDPStatus);
-        DS_Print(0,idx++,6,tmpBuf);
+        DS_Print(0,idx++,0,tmpBuf);
         idx++;
 
         // CPU debug
         sprintf(tmpBuf, "CPU.PC     %04X", tms9900.PC);
-        DS_Print(0,idx++,6,tmpBuf);
+        DS_Print(0,idx++,0,tmpBuf);
         sprintf(tmpBuf, "CPU.WP     %04X", tms9900.WP);
-        DS_Print(0,idx++,6,tmpBuf);
+        DS_Print(0,idx++,0,tmpBuf);
         sprintf(tmpBuf, "CPU.ST     %04X", tms9900.ST);
-        DS_Print(0,idx++,6,tmpBuf);
+        DS_Print(0,idx++,0,tmpBuf);
         sprintf(tmpBuf, "CPU.GR     %04X", tms9900.gromAddress);
-        DS_Print(0,idx++,6,tmpBuf);
+        DS_Print(0,idx++,0,tmpBuf);
         sprintf(tmpBuf, "CPU.OP     %04X", tms9900.currentOp);
-        DS_Print(0,idx++,6,tmpBuf);
+        DS_Print(0,idx++,0,tmpBuf);
         sprintf(tmpBuf, "CPU.IR     %04X", tms9900.idleReq);
-        DS_Print(0,idx++,6,tmpBuf);
+        DS_Print(0,idx++,0,tmpBuf);
         sprintf(tmpBuf, "CPU.Bank   %08X", tms9900.bankOffset);
-        DS_Print(0,idx++,6,tmpBuf);
+        DS_Print(0,idx++,0,tmpBuf);
         sprintf(tmpBuf, "CPU.Cycl %10u", tms9900.cycles);
-        DS_Print(0,idx++,6,tmpBuf);
+        DS_Print(0,idx++,0,tmpBuf);
         idx++;
         sprintf(tmpBuf, "SAMS %02X %02X %02X %02X %02X %02X %02X %02X H%02X", theSAMS.bankMapSAMS[2], theSAMS.bankMapSAMS[3],
                 theSAMS.bankMapSAMS[0xA], theSAMS.bankMapSAMS[0xB], theSAMS.bankMapSAMS[0xC], theSAMS.bankMapSAMS[0xD], theSAMS.bankMapSAMS[0xE], theSAMS.bankMapSAMS[0xF], sams_highwater_bank);
-        DS_Print(0,idx++,6,tmpBuf);
+        DS_Print(0,idx++,0,tmpBuf);
         if ((vusCptVBL & 3) == 0) sams_highwater_bank = 0;  // Reset this periodically (every 4 seconds).
     }
     else if (debug_screen == 1)   // Show 2nd page of debug info
@@ -1385,52 +1387,52 @@ void __attribute__ ((noinline)) ds99_show_debugger(void)
         extern u32 file_size;
         idx = 1;
         sprintf(tmpBuf, "FILE SIZE: %-9d", file_size);
-        DS_Print(0,idx++,6,tmpBuf);
+        DS_Print(0,idx++,0,tmpBuf);
         sprintf(tmpBuf, "FILE  CRC: %08X", file_crc);
-        DS_Print(0,idx++,6,tmpBuf);
+        DS_Print(0,idx++,0,tmpBuf);
         struct mallinfo mi = mallinfo();
         sprintf(tmpBuf, "HEAP USED: %-9d", mi.uordblks);
-        DS_Print(0,idx++,6,tmpBuf);
+        DS_Print(0,idx++,0,tmpBuf);
         sprintf(tmpBuf, "FREE MEM:  %-9d", getMemFree());
-        DS_Print(0,idx++,6,tmpBuf);
+        DS_Print(0,idx++,0,tmpBuf);
         sprintf(tmpBuf, "RPK PCB:   %d [%s]", cart_layout.pcb, rpk_get_pcb_name());
-        DS_Print(0,idx++,6,tmpBuf);
+        DS_Print(0,idx++,0,tmpBuf);
         sprintf(tmpBuf, "RPK ROMS:  %d", cart_layout.num_roms);
-        DS_Print(0,idx++,6,tmpBuf);
+        DS_Print(0,idx++,0,tmpBuf);
         sprintf(tmpBuf, "RPK SOCK:  %d", cart_layout.num_sockets);
-        DS_Print(0,idx++,6,tmpBuf);
+        DS_Print(0,idx++,0,tmpBuf);
     }
     else if (debug_screen == 2) // Show VDP Memory
     {
         idx = 1;
-        DS_Print(0,idx++,6, "VDP MEMORY DUMP");
+        DS_Print(0,idx++,0, "VDP MEMORY DUMP");
         idx++;
         for (u16 i=0x0000+(0x80*mem_debug); i<0x0080+(0x80*(mem_debug)); i+=8)
         {
-            sprintf(tmpBuf, "%04X: %02X %02X %02X %02X %02X %02X %02X %02X", i, pVDPVidMem[i+0], pVDPVidMem[i+1], pVDPVidMem[i+2], pVDPVidMem[i+3], pVDPVidMem[i+4], pVDPVidMem[i+5], pVDPVidMem[i+6], pVDPVidMem[i+7]);
-            DS_Print(0,idx++,6,tmpBuf);
+            sprintf(tmpBuf, "%04X: %02X %02X %02X %02X %02X %02X %02X %02X", i, VDP_Memory[i+0], VDP_Memory[i+1], VDP_Memory[i+2], VDP_Memory[i+3], VDP_Memory[i+4], VDP_Memory[i+5], VDP_Memory[i+6], VDP_Memory[i+7]);
+            DS_Print(0,idx++,0,tmpBuf);
         }
     }
     else if (debug_screen == 3) // Show Main Memory
     {
         idx = 1;
-        DS_Print(0,idx++,6, "CPU MEMORY DUMP");
+        DS_Print(0,idx++,0, "CPU MEMORY DUMP");
         idx++;
         for (u16 i=0x8000+(0x80*mem_debug); i<0x8080+(0x80*(mem_debug)); i+=8)
         {
             sprintf(tmpBuf, "%04X: %02X %02X %02X %02X %02X %02X %02X %02X", i, MemCPU[i+0], MemCPU[i+1], MemCPU[i+2], MemCPU[i+3], MemCPU[i+4], MemCPU[i+5], MemCPU[i+6], MemCPU[i+7]);
-            DS_Print(0,idx++,6,tmpBuf);
+            DS_Print(0,idx++,0,tmpBuf);
         }
     }
     else if (debug_screen == 4) // Show Extended Memory
     {
         idx = 1;
-        DS_Print(0,idx++,6, "EXTENDED MEMORY DUMP");
+        DS_Print(0,idx++,0, "EXTENDED MEMORY DUMP");
         idx++;
         for (u16 i=0xA000+(0x80*mem_debug); i<0xA080+(0x80*(mem_debug)); i+=8)
         {
             sprintf(tmpBuf, "%04X: %02X %02X %02X %02X %02X %02X %02X %02X", i, MemCPU[i+0], MemCPU[i+1], MemCPU[i+2], MemCPU[i+3], MemCPU[i+4], MemCPU[i+5], MemCPU[i+6], MemCPU[i+7]);
-            DS_Print(0,idx++,6,tmpBuf);
+            DS_Print(0,idx++,0,tmpBuf);
         }
     }
 }
@@ -1468,7 +1470,7 @@ u8 __attribute__ ((noinline)) handle_touch_input(void)
           DisplayStatusLine(true);
           SoundUnPause();
           break;
-            
+
         case META_KEY_QUIT:
         {
           //  Stop sound
@@ -1622,11 +1624,11 @@ void __attribute__ ((noinline)) ProcessKeyBuffer(void)
 }
 
 // ------------------------------------------------------
-// The user can ask for the top/bottom NDS screens to be 
-// swapped. Note this does not actually change the fact 
-// that only the bottom screen is touch-capable... so 
-// pressing on the bottom screen (even if showing the 
-// normal TI99 emulation screen) will still respond as 
+// The user can ask for the top/bottom NDS screens to be
+// swapped. Note this does not actually change the fact
+// that only the bottom screen is touch-capable... so
+// pressing on the bottom screen (even if showing the
+// normal TI99 emulation screen) will still respond as
 // if the keyboard graphic were positioned there.
 // ------------------------------------------------------
 void __attribute__ ((noinline)) SwapScreens(void)
@@ -1704,6 +1706,28 @@ void  __attribute__ ((noinline)) HandleOtherKeyMap(u8 map)
   }
 }
 
+void  __attribute__ ((noinline)) HandleOncePerSecondStuff(void)
+{
+    if (globalConfig.showFPS)
+    {
+        DisplayFrameCounter(emuActFrames);
+    }
+    emuActFrames = 0;
+
+    if (bShowDebug)
+    {
+        ds99_show_debugger();
+    }
+}
+
+// ----------------------------------------------------------------------------
+// Slide-n-Glide D-pad keeps moving in the last known direction for a few more
+// frames to help make those hairpin turns up and off ladders much easier...
+// ----------------------------------------------------------------------------
+u8 slide_n_glide_key_up = 0;
+u8 slide_n_glide_key_down = 0;
+u8 slide_n_glide_key_left = 0;
+u8 slide_n_glide_key_right = 0;
 
 // ------------------------------------------------------------------------
 // The main emulation loop is here... call into the TMS9900, VDP and
@@ -1742,16 +1766,7 @@ ITCM_CODE void ds99_main(void)
             static u16 once_per_sec = 0;
             if (once_per_sec++ & 1) // These can be done once per second
             {
-                if (globalConfig.showFPS)
-                {
-                    DisplayFrameCounter(emuActFrames);
-                }
-                emuActFrames = 0;
-
-                if (bShowDebug)
-                {
-                    ds99_show_debugger();
-                }
+                HandleOncePerSecondStuff();
             }
             DisplayStatusLine(false);   // This updates twice per second
 
@@ -1794,7 +1809,7 @@ ITCM_CODE void ds99_main(void)
                 if (globalConfig.showFPS == 2) break;   // If Full Speed, break out...
             }
         }
-        
+
       // Clear out the Joystick and Keyboard table - we'll check for keys below
       TMS9901_ClearJoyKeyData();
 
@@ -1811,8 +1826,8 @@ ITCM_CODE void ds99_main(void)
       }
 
       // -----------------------------------------------------------------------
-      // We don't want to inject keypresses into the system too fast (nor 
-      // too slow) so we dampen down the key buffer processing here... 
+      // We don't want to inject keypresses into the system too fast (nor
+      // too slow) so we dampen down the key buffer processing here...
       // Arbitrary but this seems to work for any programs I've tried so far...
       // -----------------------------------------------------------------------
       if (!(++dampen & 3))
@@ -1869,6 +1884,54 @@ ITCM_CODE void ds99_main(void)
       else
       if  (nds_key & (KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT | KEY_A | KEY_B | KEY_START | KEY_SELECT | KEY_R | KEY_L | KEY_X | KEY_Y))
       {
+          if (myConfig.dpadType == DPAD_SLIDE_N_GLIDE) // CHUCKIE-EGG Style... hold left/right or up/down for a few frames
+          {
+              if (nds_key & KEY_UP)
+              {
+                  slide_n_glide_key_up = 12;
+                  slide_n_glide_key_down = 0;
+              }
+              if (nds_key & KEY_DOWN)
+              {
+                  slide_n_glide_key_down = 12;
+                  slide_n_glide_key_up = 0;
+              }
+              if (nds_key & KEY_LEFT)
+              {
+                  slide_n_glide_key_left = 12;
+                  slide_n_glide_key_right = 0;
+              }
+              if (nds_key & KEY_RIGHT)
+              {
+                  slide_n_glide_key_right = 12;
+                  slide_n_glide_key_left = 0;
+              }
+
+              if (slide_n_glide_key_up)
+              {
+                  slide_n_glide_key_up--;
+                  nds_key |= KEY_UP;
+              }
+
+              if (slide_n_glide_key_down)
+              {
+                  slide_n_glide_key_down--;
+                  nds_key |= KEY_DOWN;
+              }
+
+              if (slide_n_glide_key_left)
+              {
+                  slide_n_glide_key_left--;
+                  nds_key |= KEY_LEFT;
+              }
+
+              if (slide_n_glide_key_right)
+              {
+                  slide_n_glide_key_right--;
+                  nds_key |= KEY_RIGHT;
+              }
+          }
+
           // --------------------------------------------------------------------------------------------------
           // There are 12 NDS buttons (D-Pad, XYAB, L/R and Start+Select) - we allow mapping of any of these.
           // --------------------------------------------------------------------------------------------------
@@ -1880,22 +1943,22 @@ ITCM_CODE void ds99_main(void)
                   switch(map)
                   {
                       case JOY1_UP:
-                        if (myConfig.dpadDiagonal) {tms9901.Keyboard[TMS_KEY_JOY1_UP]=1; tms9901.Keyboard[TMS_KEY_JOY1_RIGHT]=1;}
+                        if (myConfig.dpadType == DPAD_DIAGONALS) {tms9901.Keyboard[TMS_KEY_JOY1_UP]=1; tms9901.Keyboard[TMS_KEY_JOY1_RIGHT]=1;}
                         else tms9901.Keyboard[TMS_KEY_JOY1_UP]=1;
                         break;
 
                       case JOY1_DOWN:
-                        if (myConfig.dpadDiagonal) {tms9901.Keyboard[TMS_KEY_JOY1_DOWN]=1; tms9901.Keyboard[TMS_KEY_JOY1_LEFT]=1;}
+                        if (myConfig.dpadType == DPAD_DIAGONALS) {tms9901.Keyboard[TMS_KEY_JOY1_DOWN]=1; tms9901.Keyboard[TMS_KEY_JOY1_LEFT]=1;}
                         else tms9901.Keyboard[TMS_KEY_JOY1_DOWN]=1;
                         break;
 
                       case JOY1_LEFT:
-                        if (myConfig.dpadDiagonal) {tms9901.Keyboard[TMS_KEY_JOY1_LEFT]=1; tms9901.Keyboard[TMS_KEY_JOY1_UP]=1;}
+                        if (myConfig.dpadType == DPAD_DIAGONALS) {tms9901.Keyboard[TMS_KEY_JOY1_LEFT]=1; tms9901.Keyboard[TMS_KEY_JOY1_UP]=1;}
                         else tms9901.Keyboard[TMS_KEY_JOY1_LEFT]=1;
                         break;
 
                       case JOY1_RIGHT:
-                        if (myConfig.dpadDiagonal) {tms9901.Keyboard[TMS_KEY_JOY1_RIGHT]=1; tms9901.Keyboard[TMS_KEY_JOY1_DOWN]=1;}
+                        if (myConfig.dpadType == DPAD_DIAGONALS) {tms9901.Keyboard[TMS_KEY_JOY1_RIGHT]=1; tms9901.Keyboard[TMS_KEY_JOY1_DOWN]=1;}
                         else tms9901.Keyboard[TMS_KEY_JOY1_RIGHT]=1;
                         break;
 
@@ -1906,10 +1969,29 @@ ITCM_CODE void ds99_main(void)
                       case JOY2_LEFT:       tms9901.Keyboard[TMS_KEY_JOY2_LEFT]=1;  break;
                       case JOY2_RIGHT:      tms9901.Keyboard[TMS_KEY_JOY2_RIGHT]=1; break;
                       case JOY2_FIRE:       tms9901.Keyboard[TMS_KEY_JOY2_FIRE]=1;  break;
-                      
+
                       default: HandleOtherKeyMap(map);  break;
                   }
               }
+          }
+      }
+      else // Nothing pressed
+      {
+          if (slide_n_glide_key_up)
+          {
+              slide_n_glide_key_up--;
+          }
+          if (slide_n_glide_key_down)
+          {
+              slide_n_glide_key_down--;
+          }
+          if (slide_n_glide_key_left)
+          {
+              slide_n_glide_key_left--;
+          }
+          if (slide_n_glide_key_right)
+          {
+              slide_n_glide_key_right--;
           }
       }
     }
@@ -2008,7 +2090,7 @@ void TI99DSInitCPU(void)
   //  -----------------------------------------
   //  Init Main Memory and VDP Video Memory
   //  -----------------------------------------
-  memset(pVDPVidMem, 0x00, 0x4000);
+  memset(VDP_Memory, 0x00, 0x4000);
 
   // -----------------------------------------------
   // Init bottom screen do display correct overlay
@@ -2027,8 +2109,8 @@ ITCM_CODE void irqVCount(void)
 // -------------------------------------------------------------
 void irqVBlank(void)
 {
- // Manage time
-  vusCptVBL++;
+    // Manage time
+    vusCptVBL++;
 }
 
 // -------------------------------------------------------------------------------------------
@@ -2039,9 +2121,9 @@ void StealVideoRAM(void)
 {
     vramSetBankB(VRAM_B_LCD);   // Not using this for video but 128K of faster RAM always useful! Mapped at 0x06820000 (used for opcode tables)
     vramSetBankD(VRAM_D_LCD);   // Not using this for video but 128K of faster RAM always useful! Mapped at 0x06860000 (used for opcode tables)
-    vramSetBankE(VRAM_E_LCD);   // Not using this for video but 64K of faster RAM always useful!  Mapped at 0x06880000 (unused)
-    vramSetBankF(VRAM_F_LCD);   // Not using this for video but 16K of faster RAM always useful!  Mapped at 0x06890000 (unused)
-    vramSetBankG(VRAM_G_LCD);   // Not using this for video but 16K of faster RAM always useful!  Mapped at 0x06894000 (unused)
+    vramSetBankE(VRAM_E_LCD);   // Not using this for video but 64K of faster RAM always useful!  Mapped at 0x06880000 (used for save state memory cache)
+    vramSetBankF(VRAM_F_LCD);   // Not using this for video but 16K of faster RAM always useful!  Mapped at 0x06890000 (cache the Speech ROM 32K)
+    vramSetBankG(VRAM_G_LCD);   // Not using this for video but 16K of faster RAM always useful!  Mapped at 0x06894000 (cache the Speech ROM 32K)
     vramSetBankH(VRAM_H_LCD);   // Not using this for video but 32K of faster RAM always useful!  Mapped at 0x06898000 (cache the system console GROM 24K - 8K free at beginning)
     vramSetBankI(VRAM_I_LCD);   // Not using this for video but 16K of faster RAM always useful!  Mapped at 0x068A0000 (cache the 8K TI-99/4a main BIOS and the 8K TI Disk DSR)
 }
@@ -2061,7 +2143,6 @@ void LoadBIOSFiles(void)
     // Grab chunks of the DS/DSi Video RAM for CPU use
     // ------------------------------------------------
     StealVideoRAM();
-    SpeechLoadROM();
 
     // ------------------------------------------------------------------------
     // Find the main console ROM which is 8K in size... load this into cache.
@@ -2072,7 +2153,7 @@ void LoadBIOSFiles(void)
     if (inFile1)
     {
         fread(fileBuf, 1, 0x2000, inFile1);
-        memcpy(MAIN_BIOS, fileBuf, 0x2000);
+        ARM9_MemCopy(MAIN_BIOS, fileBuf, 0x2000);
     }
 
     // ------------------------------------------------------------------------
@@ -2085,7 +2166,7 @@ void LoadBIOSFiles(void)
     {
         // The shared buffer is not used yet - so we steal it for the 24K file read
         fread(SharedMemBuffer, 1, 0x6000, inFile2);
-        memcpy(MAIN_GROM, SharedMemBuffer, 0x6000);
+        ARM9_MemCopy(MAIN_GROM, SharedMemBuffer, 0x6000);
     }
 
     // ----------------------------------------------------------------
@@ -2115,7 +2196,8 @@ void LoadBIOSFiles(void)
     if (inFile1)
     {
         fread(fileBuf, 1, 0x2000, inFile1);
-        memcpy(DISK_DSR, fileBuf, 0x2000);
+        ARM9_MemCopy(DISK_DSR, fileBuf, 0x2000);
+        DISK_DSR[0x0074] = 0x000C; // Patch the DISK DSR with the Sector Access 'opcode'
     }
     else
     {
@@ -2124,26 +2206,45 @@ void LoadBIOSFiles(void)
 
     if (inFile1) bTIDISKFound = true; else bTIDISKFound = false;
     if (inFile1) fclose(inFile1);
+    
+    // ------------------------------------------------------------------------
+    // Find the TI Speech Controller ROM (optional) and load this into cache
+    // ------------------------------------------------------------------------
+    inFile1 = fopen("/roms/bios/spchrom.bin", "rb");
+    if (!inFile1) inFile1 = fopen("/roms/ti99/spchrom.bin", "rb");
+    if (!inFile1) inFile1 = fopen("spchrom.bin", "rb");
+    if (inFile1)
+    {
+        fread(SharedMemBuffer, 1, 0x8000, inFile1);
+        ARM9_MemCopy(SPEECH_ROM, SharedMemBuffer, 0x8000);
+        bTISPCHFound = true;
+    }
+    else
+    {
+        ARM9_MemCopy(SPEECH_ROM, DummySpeechROM, sizeof(DummySpeechROM));
+        bTISPCHFound = false;
+    }
+    if (inFile1) fclose(inFile1);
 }
 
 // --------------------------------------------------------------------
 // We call this function once at startup to allocate and setup memory.
 // This is done only once when the emulator is launched (not on every
-// cart load) which ensures that we do not have to contend with any 
-// sort of memory leaking or garbage collection. 
+// cart load) which ensures that we do not have to contend with any
+// sort of memory leaking or garbage collection.
 // --------------------------------------------------------------------
 static void StartupMemoryAllocation(void)
 {
     SharedMemBuffer = malloc((1536*1024) + 8);   // This is mostly used by the older DS machines for CART and SAMS storage but we steal a bit for DSK3 on the DSi
     SharedMemBuffer = (u8 *)(((uintptr_t)SharedMemBuffer + 7) & ~((uintptr_t)7)); // Ensure always a multiple of 8
-    
+
     memset(SharedMemBuffer, 0x00, 1536*1024);
-    
+
     if (isDSiMode())
     {
         SharedMemBufferBig = malloc((10 * 1024 * 1024) + 8);
         SharedMemBufferBig = (u8 *)(((uintptr_t)SharedMemBufferBig + 7) & ~((uintptr_t)7)); // Ensure always a multiple of 8
-        
+
         MAX_CART_SIZE = (u32)(8192 * 1024);             // 8MB (8192K) Max Cart for DSi
         MemCART = SharedMemBufferBig;                   // Set the Cart memory to this large buffer
         MemSAMS = SharedMemBufferBig+MAX_CART_SIZE;     // And SAMS is always the back-end of this buffer
@@ -2172,12 +2273,12 @@ int main(int argc, char **argv)
 {
   // Enough that we could printf() to the console if we can't initialize the FAT library below...
   consoleDemoInit();
-  
+
   if  (!fatInitDefault()) {
      iprintf("Unable to initialize libfat!\n");
      return -1;
   }
-  
+
   // Allocate some memory for the SAMS and Cart Buffers - done one time only at startup
   StartupMemoryAllocation();
 
@@ -2186,14 +2287,14 @@ int main(int argc, char **argv)
 
   // Read in and store the DS994a.hi file
   highscore_init();
-  
+
   // Read in the favorites file
   LoadFavorites();
 
   lcdMainOnTop();
 
   // Make sure the MAXMOD library is up and running
-  dsInstallSoundEmuFIFO();  
+  dsInstallSoundEmuFIFO();
 
   //  Init timer for frame management and install the sound handlers
   TIMER2_DATA=0;
@@ -2204,7 +2305,7 @@ int main(int argc, char **argv)
 
   SetYtrigger(180); //trigger 12 lines before vsync
   irqSet(IRQ_VCOUNT, irqVCount);
-  irqEnable(IRQ_VCOUNT);  
+  irqEnable(IRQ_VCOUNT);
 
   irqSet(IRQ_VBLANK,  irqVBlank);
   irqEnable(IRQ_VBLANK);
@@ -2274,7 +2375,7 @@ int main(int argc, char **argv)
             if (bTIBIOSFound)          {DS_Print(2,idx++,0,"994aROM.bin   BIOS FOUND"); }
             if (bTIBIOSFound)          {DS_Print(2,idx++,0,"994aGROM.bin  GROM FOUND"); }
             if (bTIDISKFound)          {DS_Print(2,idx++,0,"994aDISK.bin  DSR  FOUND"); }
-            if (bSpeechRomLoaded)      {DS_Print(2,idx++,0,"spchrom.bin   ROM  FOUND"); }
+            if (bTISPCHFound)          {DS_Print(2,idx++,0,"spchrom.bin   ROM  FOUND"); }
             idx++;
             DS_Print(2,idx++,0,"TOUCH SCREEN / KEY TO BEGIN"); idx++;
 

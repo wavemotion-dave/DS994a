@@ -310,7 +310,7 @@ void WriteTICCRegister(u16 address, u8 val)
  void HandleTICCSector(void)
 {
     bool success = true;
-    extern u8 pVDPVidMem[];
+    extern u8 VDP_Memory[];
 
     if (!bDiskDeviceInstalled) return; // We hit the correct PC counter but the DSR wasn't swapped in so ignore it...
 
@@ -351,11 +351,11 @@ void WriteTICCRegister(u16 address, u8 val)
                 if (!isDSiMode() && (drive == DSK3))
                 {
                     // DSK3 is not cached in memory on older DS-Lite/Phat - so read the sector out from the file.
-                    ReadSector(drive, sectorNumber, &pVDPVidMem[destVDP]);
+                    ReadSector(drive, sectorNumber, &VDP_Memory[destVDP]);
                 }
                 else // Fully buffered - just grab from memory
                 {
-                    memcpy(&pVDPVidMem[destVDP], &Disk[drive].image[index], 256);
+                    memcpy(&VDP_Memory[destVDP], &Disk[drive].image[index], 256);
                 }
                 *((u16*)&MemCPU[0x834A]) = sectorNumber;     // fill in the return data
                 Disk[drive].driveReadCounter = 2;            // briefly show that we are reading from the disk
@@ -366,11 +366,11 @@ void WriteTICCRegister(u16 address, u8 val)
                 if (isDSiMode() || (drive != DSK3)) // We only support write-back on DSK1 and DSK2 for DS-Lite/Phat
                 {
                     // Did the sector actually change?
-                    if (memcmp(&Disk[drive].image[index], &pVDPVidMem[destVDP], 256) != 0)
+                    if (memcmp(&Disk[drive].image[index], &VDP_Memory[destVDP], 256) != 0)
                     {
                         Disk[drive].dirtySectors[sectorNumber] = 1;  // Mark this specific sector as needing writing
                     }
-                    memcpy(&Disk[drive].image[index], &pVDPVidMem[destVDP],256);
+                    memcpy(&Disk[drive].image[index], &VDP_Memory[destVDP],256);
                     *((u16*)&MemCPU[0x834A]) = sectorNumber;     // fill in the return data
                     Disk[drive].isDirty = 1;                     // Mark this disk as needing a write-back to SD card
                     Disk[drive].driveWriteCounter = 2;           // And briefly show that we are writing to the disk
@@ -459,7 +459,7 @@ void disk_read_from_sd(u8 drive)
     }
 }
 
-ITCM_CODE void disk_write_to_sd(u8 drive)
+void disk_write_to_sd(u8 drive)
 {
     u8 err = 0;
 

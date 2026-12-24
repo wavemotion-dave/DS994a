@@ -895,6 +895,11 @@
         WriteWP_RAM16(WP_REG(11), tms9900.srcAddress);
         tms9900.ST |= ST_X;
         break;
+
+    // Special fake 'op' for when we encounter the Disk Sector access...
+    case op_ticc:
+        HandleTICCSector();
+        break;        
     
     case op_bad:
     case op_ckon:   // No support for external instrutions...
