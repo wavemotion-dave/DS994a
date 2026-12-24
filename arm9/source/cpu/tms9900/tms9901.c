@@ -146,7 +146,7 @@ ITCM_CODE void TMS9901_WriteCRU(u16 cruAddress, u16 data, u8 num)
             {
                 pcode_cru_write(cruAddress, dataBit);
             }
-            else if ((cruAddress & 0xF70) == (0x800 >> 1))   // Cart-based CRU bankswitching at CRU base >800
+            else if ((cruAddress & 0xC00) == (0x800 >> 1))   // Cart CRU banking: >0800->0FFE
             {
                 cart_cru_write(cruAddress, dataBit);
             }

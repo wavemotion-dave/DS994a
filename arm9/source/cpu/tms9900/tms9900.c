@@ -758,13 +758,13 @@ void cart_cru_write(u16 cruAddress, u8 dataBit)
     }
     else if (myConfig.cartType == CART_TYPE_SUPERCART)
     {
-        // Super Cart is 4 banks of 8K for a total of 32K of RAM
+        // Super Cart is 4 banks of 8K for a total of 32K of RAM. We use the back-end of the CART Buffer for this RAM
         cruAddress &= 0x7;
         if ((cruAddress > 0) && (dataBit != 0)) // Is the bit ON and we are above the base address?
         {
-            u8 bank = (cruAddress-1)/2;                                                       // Grab the new bank number - logic borrowed from MAME
-            ARM9_MemCopy(MemCART+(MAX_CART_SIZE-(super_bank*0x2000)), MemCPU+0x6000, 0x2000); // Copy out the working 8K of RAM into our Super Cart Space
-            ARM9_MemCopy(MemCPU+0x6000, MemCART+(MAX_CART_SIZE-(bank*0x2000)), 0x2000);       // Copy in the new bank of 8K RAM into our working space at >6000
+            u8 bank = (cruAddress-1)/2;                                                           // Grab the new bank number - logic borrowed from MAME
+            ARM9_MemCopy(MemCART+(MAX_CART_SIZE-((super_bank+1)*0x2000)), MemCPU+0x6000, 0x2000); // Copy out the working 8K of RAM into our Super Cart Space
+            ARM9_MemCopy(MemCPU+0x6000, MemCART+(MAX_CART_SIZE-((bank+1)*0x2000)), 0x2000);       // Copy in the new bank of 8K RAM into our working space at >6000
             super_bank = bank;
         }
         cart_cru_shadow[cruAddress] = dataBit;
