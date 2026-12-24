@@ -4,7 +4,6 @@ DS994a is a Texas Instruments TI99/4a Emulator for the DS/DSi/XL/LL
 Running it requires the TI BIOS ROMs in the /roms/bios or /roms/ti99 directory.
 See BIOS files further down for the ones you need.
 
-![TI99/4a Screen](png/ti.bmp)
 ![TI99/Splash](arm9/gfx_data/pdev_bg0.png)
 
 # Donations Welcome (but never required!)
@@ -115,6 +114,8 @@ Installation :
 * You will need games to play... right now the emulator supports C/D/G files plus '8' non-inverted files and '9' inverted files. Basically just try loading a file to see if it works... the ROMs should have a .bin extension. 
 * Recommend you put your game ROMs into /roms/ti99 as the emulator will default to that directory.
 * Recommend you put any disk files needed in a directory easily accessible (near) where you store your rom files so it's a faster navigation.
+
+![TI99/4a Screen](png/ti.bmp)
 
 BIOS Files :
 -----------------------
