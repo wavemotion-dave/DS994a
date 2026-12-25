@@ -1489,9 +1489,9 @@ struct options_t Option_Table[2][20] =
         {"CAPS LOCK",      {"OFF", "ON"},                                                                                                    &myConfig.capsLock,     2},
         {"RAM MIRRORS",    {"OFF", "ON"},                                                                                                    &myConfig.RAMMirrors,   2},
         {"RAM WIPE",       {"CLEAR", "RANDOM",},                                                                                             &myConfig.memWipe,      2},
-        {"SPRITE CHECK",   {"NORMAL (32/64)", "4 SCANLINES", "8 SCANLINES", "16 SCANLINES", "32 SCANLINES", "64 SCANLINES", "END OF FRAME"}, &myConfig.spriteCheck,  7},
+        {"SPRITE CHECK",   {"NORMAL (32/80)", "4 SCANLINES", "8 SCANLINES", "16 SCANLINES", "32 SCANLINES", "64 SCANLINES", "END OF FRAME"}, &myConfig.spriteCheck,  7},
         {"SOUND DRIVER",   {"NORMAL", "NO SPEECH", "WAVE DIRECT"},                                                                           &myConfig.sounddriver,  3},
-        {"NDS DPAD",       {"NORMAL", "DIAGONALS", "SLIDE-N-GLIDE"},                                                                         &myConfig.dpadType, 3},
+        {"NDS DPAD",       {"NORMAL", "DIAGONALS", "SLIDE-N-GLIDE"},                                                                         &myConfig.dpadType,     3},
         {NULL,             {"",      ""},                                                                                                    NULL,                   1},
     },
     // Page 2
@@ -1635,7 +1635,7 @@ struct options_t GlobalOption_Table[] =
     {"DEF SPRITES",    {"4", "32"},                                                              &globalConfig.maxSprites,    2},
     {"FLOPPY SFX",     {"OFF", "ON"},                                                            &globalConfig.floppySound,   2},
 
-    {NULL,             {"",      ""},                                           NULL,                        1},
+    {NULL,             {"",      ""},                                                            NULL,                        1},
 };
 
 
@@ -2213,12 +2213,12 @@ static const struct {u8 y1, y2;} ejectArea[MEDIA_MAX-1] = {{8, 39}, {56, 87}, {1
 // Touch areas in pixels, matched to mainmenu.png
 static const struct {u8 x1, y1, x2, y2;} iconArea[ICON_MAX] =
 {
-    {  8,   2, 210,  54},   // Cartridge
-    { 14,  54, 210,  99},   // DSK1
-    { 14,  99, 210, 145},   // DSK2
-    {  1, 154,  64, 191},   // Quit
+    {  8,   2, 210,  54},   // Cartridge slot
+    { 14,  54, 210,  99},   // DSK1 slot
+    { 14,  99, 210, 145},   // DSK2 slot
+    {  1, 154,  64, 191},   // Quit Emulator
     { 64, 154, 128, 191},   // Game Options
-    {128, 154, 196, 191},   // Play
+    {128, 154, 196, 191},   // Play Game
     {196, 154, 253, 191},   // Controller Keymap
 };
 
@@ -2409,6 +2409,15 @@ void FadeToColor(unsigned char ucSens, unsigned short ucBG, unsigned char ucScr,
   }
 }
 
+// -------------------------------------------------------------------------------------------------------------------------------------
+// High-speed ARM9 memory copy routine.
+//
+// Uses ARM9 LDMIA/STMIA multiple-register transfers to copy 32 bytes per iteration, minimizing loop overhead and maximizing memory
+// throughput. Remaining data is handled in progressively smaller chunks: 32-byte blocks, individual 32-bit words, and finally
+// individual bytes. The routine supports arbitrary lengths, including non-word-aligned trailing bytes.
+//
+// Intended for use in performance-critical ARM9 code. Source and destination should be suitably aligned for 32-bit transfers.
+// -------------------------------------------------------------------------------------------------------------------------------------
 ITCM_CODE void ARM9_MemCopy(void *dst, const void *src, u32 length)
 {
     u32 *d = (u32 *)dst;
@@ -2458,6 +2467,16 @@ ITCM_CODE void ARM9_MemCopy(void *dst, const void *src, u32 length)
     );
 }
 
+// -------------------------------------------------------------------------------------------------------------------------------------
+// High-speed ARM9 32-bit pattern fill routine.
+//
+// Fills a memory region with a repeating 32-bit value using ARM9 STMIA multiple-register transfers to write 32 bytes per iteration.
+// The fill value is replicated across eight registers to maximize write throughput, with remaining data handled using individual
+// 32-bit stores followed by byte stores for any trailing bytes. The byte tail rotates the fill value so the repeating byte pattern
+// remains correct regardless of the number of bytes written.
+//
+// Intended for use in performance-critical ARM9 code. Destination should be suitably aligned for 32-bit transfers.
+// -------------------------------------------------------------------------------------------------------------------------------------
 ITCM_CODE void ARM9_MemFill32(void *dst, u32 value, u32 length)
 {
     u32 *d = (u32 *)dst;

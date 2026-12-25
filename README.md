@@ -134,6 +134,7 @@ Known Issues :
 * TI Speech: the Read-and-Branch command is not yet supported, and speech from the built-in vocabulary is silent without spchrom.bin. A phrase in progress is not kept in save states.
 * MBX-only games (Championship Baseball, I'm Hiding and Terry's Turtle Adventures) will not run as the full MBX system is not emulated (other MBX-optional titles with 1K of RAM work fine: e.g. Bigfoot, Superfly, etc).
 * Super Cart RAM (mapped in at >6000) works fine but is not persisted (i.e. it's not "battery backed"). However, if you Save/Restore state, that RAM will be preserved/restored.
+* Only one GROM base supported (>9800 and the other addresses >9804, >9808, etc. are mirrors).
 
 File Types Supported :
 -----------------------

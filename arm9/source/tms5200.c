@@ -334,7 +334,7 @@ static void Interpolate(void)
 // ------------------------------------------------------------------------------------
 // Generate one 8kHz sample, returned as signed 16 bit (-32768..32752)
 // ------------------------------------------------------------------------------------
-static s32 Sample(void)
+ITCM_CODE __attribute__ ((noinline)) static s32 Sample(void)
 {
     s32 excite, u;                              // excite: input to the filter (noise or chirp)
                                                 // u:      signal as it passes through the lattice stages

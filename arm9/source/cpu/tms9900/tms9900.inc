@@ -21,6 +21,9 @@
 // for the TMS9900 CPU and it passes the cputest and fails only the XOP on the MP
 // test which is expected since I'm not handling that.
 //
+// Update Dec-2026: I've fixed XOP to the best of my ability but can't seem to
+// locate the MP test anywhere... got lost in the shuffle. But I expect it would pass.
+//
 // Please see the README.md file as it contains much useful info.
 // =====================================================================================
 
@@ -503,13 +506,13 @@
             if (numBits > 8)    // Is word access
             {
                 data16 = MemoryRead16(tms9900.srcAddress);
-                tms9900.ST = STATUS_CLEAR_LAEOP | CompareZeroLookup16[data16];
+                tms9900.ST = STATUS_CLEAR_LAE | CompareZeroLookup16[data16];
                 TMS9901_WriteCRU(cruAddress>>1, data16, numBits);      // The CRU is expecting the bits to already be divided by 2 so it's easier for CRU handling
             }
             else    // Is byte access
             {
                 data8 = MemoryRead8(tms9900.srcAddress);
-                tms9900.ST = STATUS_CLEAR_LAEOP | CompareZeroLookup8[data8];
+                tms9900.ST = STATUS_CLEAR_LAEP | CompareZeroLookup8[data8];
                 TMS9901_WriteCRU(cruAddress>>1, (u16)data8, numBits);      // The CRU is expecting the bits to already be divided by 2 so it's easier for CRU handling
             }
         }
@@ -529,7 +532,7 @@
             {
                 AddCycleCount(16);
                 data16 = TMS9901_ReadCRU(cruAddress>>1, numBits);       // The CRU is expecting the bits to already be divided by 2 so it's easier for CRU handling
-                tms9900.ST = STATUS_CLEAR_LAEOP | CompareZeroLookup16[data16];
+                tms9900.ST = STATUS_CLEAR_LAE | CompareZeroLookup16[data16];
                 PhantomMemoryRead(tms9900.srcAddress);
                 MemoryWrite16(tms9900.srcAddress, data16);
             }
@@ -537,7 +540,7 @@
             {
                 AddCycleCount(2);
                 data8 = (u8)TMS9901_ReadCRU(cruAddress>>1, numBits);   // The CRU is expecting the bits to already be divided by 2 so it's easier for CRU handling
-                tms9900.ST = STATUS_CLEAR_LAEOP | CompareZeroLookup8[(u8)data8];
+                tms9900.ST = STATUS_CLEAR_LAEP | CompareZeroLookup8[(u8)data8];
                 PhantomMemoryRead(tms9900.srcAddress);
                 MemoryWrite8(tms9900.srcAddress, data8);
             }
@@ -745,19 +748,27 @@
         break;
 
     case op_soc:
-        AddCycleCount(14);
-        TsTd(); // Not quite accurate as the source and dest should be split but good enough
-        data16 = MemoryRead16(tms9900.srcAddress) | MemoryRead16(tms9900.dstAddress);
-        tms9900.ST = STATUS_CLEAR_LAE | CompareZeroLookup16[data16];
-        MemoryWrite16(tms9900.dstAddress, data16);
+        {
+            AddCycleCount(14);
+            Ts(SOURCE_WORD);
+            u16 sData = MemoryRead16(tms9900.srcAddress);
+            Td(SOURCE_WORD);
+            data16 = sData | MemoryRead16(tms9900.dstAddress);
+            tms9900.ST = STATUS_CLEAR_LAE | CompareZeroLookup16[data16];
+            MemoryWrite16(tms9900.dstAddress, data16);
+        }
         break;
 
     case op_socb:
-        AddCycleCount(14);
-        TsTd(); // Not quite accurate as the source and dest should be split but good enough
-        data8 = MemoryRead8(tms9900.srcAddress) | MemoryRead8(tms9900.dstAddress);
-        tms9900.ST = STATUS_CLEAR_LAEP | CompareZeroLookup8[data8];
-        MemoryWrite8(tms9900.dstAddress, data8);
+        {
+            AddCycleCount(14);
+            Ts(SOURCE_BYTE);
+            u8 sData = MemoryRead8(tms9900.srcAddress);
+            Td(SOURCE_BYTE);
+            data8 = sData | MemoryRead8(tms9900.dstAddress);
+            tms9900.ST = STATUS_CLEAR_LAEP | CompareZeroLookup8[data8];
+            MemoryWrite8(tms9900.dstAddress, data8);
+        }
         break;
 
     // ----------------------------------------------------------------------------------------
@@ -890,7 +901,8 @@
     case op_xop:
         AddCycleCount(36);
         Ts(SOURCE_WORD);  // Forces 16-bit source address mode
-        data16 = ((tms9900.currentOp & 0x03c0) >> 6);
+        //data16 = ((tms9900.currentOp & 0x03c0) >> 6);
+        data16 = 0x0040 + ((tms9900.currentOp >> 4) & 0x003C);
         TMS9900_ContextSwitch(data16);
         WriteWP_RAM16(WP_REG(11), tms9900.srcAddress);
         tms9900.ST |= ST_X;

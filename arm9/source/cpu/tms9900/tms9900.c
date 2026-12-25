@@ -360,13 +360,16 @@ void TMS9900_buildopcodes(void)
     // This one is special - it's for our disk handler!
     OpcodeLookup[0x0C00] = op_ticc;
 
-    // ------------------------------------------
-    // Create the Parity Table for fast look-up
-    // ------------------------------------------
+    // ----------------------------------------------------------------
+    // Create the Parity Table for fast look-up.
+    // This is a bit of 'black magic' and uses an algorithm known as
+    // Kernighan's bit count popularized in the K&R C Programming
+    // Language book and is faster than brute-force shift and compare.
+    // ----------------------------------------------------------------
     for (i=0; i<256; i++)
     {
         u8 x = i;
-        for (z=0; x; x&=(x-1)) z++;               // black magic?
+        for (z=0; x; x&=(x-1)) z++; // Count the 1 bits: x&(x-1) clears the lowest set bit each pass
         ParityTable[i] = (z&1) ? ST_OP : 0;
     }
 
@@ -396,7 +399,7 @@ void TMS9900_buildopcodes(void)
         // EQ
         if (i==0) CompareZeroLookup8[i]|=ST_EQ;
         // OP
-        for (z=0; x; x&=(x-1)) z++;                // black magic?
+        for (z=0; x; x&=(x-1)) z++; // Count the 1 bits: x&(x-1) clears the lowest set bit each pass
         if (z&1) CompareZeroLookup8[i]|=ST_OP;     // set bit if an odd number
     }
 }
@@ -908,7 +911,7 @@ ITCM_CODE u16 ReadPC16a(void)
 // --------------------------------------------------
 // Non-inlined version of ReadPC to save ITCM space
 // --------------------------------------------------
-ITCM_CODE u16 ReadPC16_noinline(void)
+ITCM_CODE __attribute__ ((noinline)) u16 ReadPC16_noinline(void)
 {
     u32 address = tms9900.PC;
     tms9900.PC = address + 2;
@@ -1361,30 +1364,10 @@ inline void TdWA(void)
     tms9900.dstAddress &= 0xFFFE;                  // We are always in WORD mode for Workspace Addressing
 }
 
-// ----------------------------------------------------------
-// Many opcodes want both a source and destination address
-// and for this decoding mode, we will look at the current
-// opcode to determine if this is byte or word addressing...
-// ----------------------------------------------------------
-static inline __attribute__((always_inline)) void TsTd(void)
-{
-    u16 bytes = (tms9900.currentOp & 0x1000) ? SOURCE_BYTE:SOURCE_WORD;     // This handles both Word and Byte addresses
-    Ts(bytes); Td(bytes);
-}
-
-// ---------------------------------------------------------------
-// This is the version for the 'Accurate' CPU core. A bit slower.
-// ---------------------------------------------------------------
-static inline __attribute__((always_inline)) void TsTd_Accurate(void)
-{
-    u16 bytes = (tms9900.currentOp & 0x1000) ? SOURCE_BYTE:SOURCE_WORD;     // This handles both Word and Byte addresses
-    Ts_Accurate(bytes); Td_Accurate(bytes);
-}
-
 // --------------------------------------------------------------------------------------
 // The context switch saves the WP, PC and Status and sets up for the new workspace.
 // --------------------------------------------------------------------------------------
-void TMS9900_ContextSwitch(u16 address)
+ITCM_CODE void TMS9900_ContextSwitch(u16 address)
 {
     // Do it the Classic99 way...
     u16 old_wp = tms9900.WP;                    // Save old WP
@@ -1401,20 +1384,20 @@ void TMS9900_ContextSwitch(u16 address)
 // We are only supporting two interrupt sources - the VDP as it comes from the TMS9901
 // and the internal timer which is mainly used for cassette routines but is used by
 // a few odd programs such as Scud Busters and the Sudoku demo from 2010. This emulation
-// isn't accurate but users of DS99/4a are interested in playing Hunt the Wumpus and
-// Tunnels of Doom and so we won't over complicate things...
+// isn't fully accurate but users of DS99/4a are interested in playing Hunt the Wumpus
+// and Tunnels of Doom and so we won't over complicate things...
 // ---------------------------------------------------------------------------------------
 void TMS9900_HandlePendingInterrupts(void)
 {
     // --------------------------------------------------------------------------------
-    // Literally any level above 1 will allow VDP interrupt.
-    // Someday we might be more sophisticated than this... but that day is not today.
+    // The VDP and timer are both level 1 interrupts, accepted when the mask is 1 or
+    // higher. Taking one lowers the mask to (level-1) = 0, which blocks re-entry
+    // until RTWP restores the old status or the program executes another LIMI.
     // --------------------------------------------------------------------------------
-    if ((tms9900.cpuInt & (INT_VDP | INT_TIMER)) && ((tms9900.ST & ST_INTMASK) > 1))
+    if ((tms9900.cpuInt & (INT_VDP | INT_TIMER)) && ((tms9900.ST & ST_INTMASK) >= 1))
     {
-        TMS9900_ContextSwitch(1<<2);        // The TI99/4a only supports one level of interupts
-        tms9900.ST &= ~ST_INTMASK;          // De-escalate the interrupt. Since we only support one level we can clear it all...
-        tms9900.ST |= 1;                    // Keep the level 2 interrupt alive
+        TMS9900_ContextSwitch(1<<2);        // The TI99/4a only supports one level of interrupts
+        tms9900.ST &= ~ST_INTMASK;          // Mask goes to 0 while we service the level 1 interrupt
         tms9900.idleReq=0;                  // And if we were waiting on IDLE, this will start the CPU back up
     }
 }
@@ -1493,14 +1476,12 @@ void TMS9900_RunAccurate(void)
 #define ReadPC16        ReadPC16a
 #define Ts              Ts_Accurate
 #define Td              Td_Accurate
-#define TsTd            TsTd_Accurate
             #include "tms9900.inc"
 #undef ReadWP_RAM16
 #undef WriteWP_RAM16
 #undef ReadPC16
 #undef Ts
 #undef Td
-#undef TsTd
             }
         }
     }
