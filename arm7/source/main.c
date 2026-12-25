@@ -67,7 +67,7 @@ int main() {
 
 	irqSet(IRQ_VCOUNT, VcountHandler);
 
-	irqEnable( IRQ_VBLANK | IRQ_VCOUNT);
+	irqEnable(IRQ_VBLANK | IRQ_VCOUNT);
 	
 	setPowerButtonCB(powerButtonCB);   
 
