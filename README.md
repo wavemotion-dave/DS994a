@@ -30,6 +30,11 @@ Features :
 * True-Sync reduces video output tearing when playing NTSC games at 60Hz
 * TI Speech Synthesizer emulation (TMS5200). Games which supply their own speech data (Speak External) work out of the box. Speech from the synthesizer's built-in vocabulary (e.g. CALL SAY) also needs spchrom.bin - see BIOS files below.
 
+TI-ACID Compliance 99% :
+-----------------------
+The latest version of DS99/4a reaches 99% compliance with the TI-ACID test suite.
+![TI-ACID](png/acidtest.bmp)
+
 Copyright :
 -----------------------
 DS99/4a is Copyright © 2023-2026 Dave Bernazzani (wavemotion-dave)
