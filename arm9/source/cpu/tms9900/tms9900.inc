@@ -558,10 +558,18 @@
             // If the source operand is greater than the desination operand, we can perform the division
             if (sData > dData)
             {
-                AddCycleCount(76);  // Not accurate but good enough. See Classic99 for more accurate handling by using a bitwise division scheme
                 dData = (dData << 16) | MemoryRead16(tms9900.dstAddress+2);
-                MemoryWrite16(tms9900.dstAddress+0, (u16)(dData / sData));    // quotient
-                MemoryWrite16(tms9900.dstAddress+2, (u16)(dData % sData));    // remainder
+                u16 quotient  = (u16)(dData / sData);
+                u16 remainder = (u16)(dData % sData);
+
+                // DIV takes 124 clocks less 2 for every '1' bit in the quotient (92 to 124).
+                // We already counted 16 above, so start from 108.
+                u32 cycles = 108;
+                for (u16 bits = quotient; bits; bits &= bits - 1) cycles -= 2;
+                AddCycleCount(cycles);
+
+                MemoryWrite16(tms9900.dstAddress+0, quotient);
+                MemoryWrite16(tms9900.dstAddress+2, remainder);
                 tms9900.ST &= ~ST_OV;
             }
             else // Otherwise we set the overflow per the TMS9900 data manual
@@ -570,7 +578,7 @@
             }
         }
         break;
-
+        
     // TMS9900 Data Manual talks about special case for when W15 is used... but not sure yet what it entails (if anything)
     case op_mpy:
         {

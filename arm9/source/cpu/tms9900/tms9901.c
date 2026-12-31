@@ -203,9 +203,9 @@ ITCM_CODE void TMS9901_WriteCRU(u16 cruAddress, u16 data, u8 num)
                     // Any write to pin 3 will clear the timer interrupt
                     TMS9901_ClearTimerInterrupt();
                 }
-                else if (cruA == PIN_VDP_INT && dataBit) // Are we unmasking... Need to pass through the interrupt state (River Rescue requires this)
+                else if (cruA == PIN_VDP_INT) // Masking or unmasking... the CPU line must follow (River Rescue needs the unmask case)
                 {
-                    if (tms9901.VDPIntteruptInProcess) TMS9900_RaiseInterrupt(INT_VDP); else TMS9900_ClearInterrupt(INT_VDP);
+                    if (dataBit && tms9901.VDPIntteruptInProcess) TMS9900_RaiseInterrupt(INT_VDP); else TMS9900_ClearInterrupt(INT_VDP);
                 }
             }
         }

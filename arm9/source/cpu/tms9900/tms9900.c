@@ -1440,8 +1440,13 @@ void TMS9900_RunAccurate(void)
     {
         if (tms9901.PinState[PIN_TIMER_OR_IO] == IO_MODE)   // Timer only runs when we are in IO Mode
         {
-            // This is a gross misrepresentation of how the timer works... needs to be more accurate but good enough for now
-            if (tms9901.TimerCounter > 3) tms9901.TimerCounter -= 3;
+            // 191 CPU clocks per line, 64 per timer tick. Keep the remainder for the next line.
+            static u32 timerClocks = 0;
+            timerClocks += 191;
+            u32 ticks = timerClocks >> 6;   // 2 or 3 (almost always 3)
+            timerClocks &= 63;
+
+            if (tms9901.TimerCounter > ticks) tms9901.TimerCounter -= ticks;
             else
             {
                 // Timeout... possibly raise interrupt and reload timer

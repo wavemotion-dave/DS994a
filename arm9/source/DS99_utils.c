@@ -2355,7 +2355,7 @@ void MainMenuDisplay(void)
 // ---------------------------------------------------------------------------------
 // Displays a message on the screen using the built in sprite/font.
 // ---------------------------------------------------------------------------------
-ITCM_CODE void DS_Print(int iX,int iY,int iScr,char *szMessage)
+void DS_Print(int iX,int iY,int iScr,char *szMessage)
 {
   u16 *pusScreen,*pusMap;
   u16 usCharac;

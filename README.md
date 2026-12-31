@@ -305,6 +305,11 @@ And then move the soundbank.h file to the arm9/source directory
 
 Versions :
 -----------------------
+V3.1: 31-Dec-2026 by wavemotion-dave:
+* Improved timing per TI-ACID test suite. Compliance score now at 99%
+* Improved sprite collision detection per TI-ACID test suite.
+* Minor tweaks and refactor to the TMS9900 core for improved accuracy.
+
 V3.0: 24-Dec-2026 by wavemotion-dave:
 * Real TI Speech Synthesizer (TMS5200) emulation replaces the built-in speech samples.
 * Removed unused Wi-Fi code from the ARM7.

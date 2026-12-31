@@ -143,7 +143,7 @@ extern TMS9900 tms9900;
 // --------------------------------------------
 // Some common cycle times for GROM access
 // --------------------------------------------
-#define GROM_READ_CYCLES            19
+#define GROM_READ_CYCLES            21
 #define GROM_READ_ADDR_CYCLES       13
 #define GROM_WRITE_ADDR_LO_CYCLES   15
 #define GROM_WRITE_ADDR_HI_CYCLES   21

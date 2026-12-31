@@ -119,85 +119,89 @@ u16 ChrGenM     __attribute__((section(".dtcm"))) = 0x3FFF;
 u16 SprTabM     __attribute__((section(".dtcm"))) = 0x3FFF;
 
 
+
+/** Spread 16 pattern bits over 32 for magnified sprites (abc -> aabbcc) **/
+static inline u32 SpreadBits(u32 x)
+{
+  x = (x | (x << 8)) & 0x00FF00FF;
+  x = (x | (x << 4)) & 0x0F0F0F0F;
+  x = (x | (x << 2)) & 0x33333333;
+  x = (x | (x << 1)) & 0x55555555;
+  return x | (x << 1);
+}
+
 /** CheckSprites() ***********************************************/
-/** This function is periodically called to check for sprite    **/
-/** collisions. The caller of this will set the flag as needed. **/
-/** Returning zero (0) means no collision. Otherwise collision. **/
+/** Returns 1 if any two sprites have overlapping pattern bits  **/
+/** on a visible line, else 0.                                  **/
 /*****************************************************************/
 ITCM_CODE byte CheckSprites(void)
 {
-  unsigned int I,J,LS,LD;
-  byte *S,*D,*PS,*PD,*T;
-  int DH,DV;
+  s16 Y[32], X[32];
+  int n, i, j, k;
 
-  /* Find valid, displayed sprites */
-  DV = TMS9918_Sprites16 ? -16:-8;
-  for(I=J=0,S=SprTab;(I<32)&&(S[0]!=208);++I,S+=4)
+  // No sprites are processed when the screen is blanked or in text mode
+  if (!TMS9918_ScreenON || !ScrMode) return 0;
+
+  int mag    = VDP[1] & 0x01;
+  int big    = TMS9918_Sprites16;
+  int size   = (big ? 16 : 8) << mag;
+  int limit  = MaxSprites[myConfig.maxSprites];   // 4 per line, or 32
+
+  byte *S = SprTab;
+  for (n = 0; (n < 32) && (S[0] != 208); ++n, S += 4)
   {
-    if(((S[0]<191)||(S[0]>255+DV))&&((int)S[1]-(S[3]&0x80? 32:0)>DV))  J|=1<<I;
+    Y[n] = (S[0] > 208) ? S[0] - 256 : S[0];       // >D1->FF are above the top line
+    X[n] = S[1] - ((S[3] & 0x80) ? 32 : 0);        // Early clock
   }
 
-  // ------------------------------------------------------------------
-  // Run through all displayed sprites and see if there is any overlap.
-  // This is a bit CPU intensive - we check vertical overlap first as
-  // it's a bit faster to see if these have any chance of collision.
-  // ------------------------------------------------------------------
-  if(TMS9918_Sprites16)
+  for (i = 0; i < n - 1; ++i)
   {
-    for(S=SprTab;J;J>>=1,S+=4)
-      if(J&1)
-        for(I=J>>1,D=S+4;I;I>>=1,D+=4)
-          if(I&1)
-          {
-            DV=(int)S[0]-(int)D[0]; // Check if these sprites might coincide vertically
-            if((DV<16)&&(DV>-16))
-            {
-              DH=(int)S[1]-(int)D[1]-(S[3]&0x80? 32:0)+(D[3]&0x80? 32:0);
-              if((DH<16)&&(DH>-16)) // Check if these sprites might coincide horizontally
-              {
-                PS=SprGen+((int)(S[2]&0xFC)<<3);
-                PD=SprGen+((int)(D[2]&0xFC)<<3);
-                if(DV>0) PD+=DV; else { DV=-DV;PS+=DV; }
-                if(DH<0) { DH=-DH;T=PS;PS=PD;PD=T; }
-                while(DV<16)
-                {
-                  LS=((unsigned int)PS[0]<<8)+PS[16];
-                  LD=((unsigned int)PD[0]<<8)+PD[16];
-                  if(LD&(LS>>DH)) break;
-                  else { ++DV;++PS;++PD; }
-                }
-                if(DV<16) return(1);
-              }
-            }
-          }
-  }
-  else
-  {
-    for(S=SprTab;J;J>>=1,S+=4)
-      if(J&1)
-        for(I=J>>1,D=S+4;I;I>>=1,D+=4)
-          if(I&1)
-          {
-            DV=(int)S[0]-(int)D[0];
-            if((DV<8)&&(DV>-8))
-            {
-              DH=(int)S[1]-(int)D[1]-(S[3]&0x80? 32:0)+(D[3]&0x80? 32:0);
-              if((DH<8)&&(DH>-8))
-              {
-                PS=SprGen+((int)S[2]<<3);
-                PD=SprGen+((int)D[2]<<3);
-                if(DV>0) PD+=DV; else { DV=-DV;PS+=DV; }
-                if(DH<0) { DH=-DH;T=PS;PS=PD;PD=T; }
-                while((DV<8)&&!(*PD&(*PS>>DH))) { ++DV;++PS;++PD; }
-                if(DV<8) return(1);
-              }
-            }
-          }
+    if ((X[i] <= -size) || (Y[i] >= 191)) continue;   // Entirely off screen
+
+    for (j = i + 1; j < n; ++j)
+    {
+      int dv = Y[i] - Y[j];
+      if ((dv >= size) || (dv <= -size)) continue;
+      int dh = X[j] - X[i];
+      if ((dh >= size) || (dh <= -size) || (X[j] <= -size)) continue;
+
+      // Lines shared by the two sprites, clipped to the display (line 0 is Y=-1)
+      int line = (Y[i] > Y[j]) ? Y[i] : Y[j];
+      int end  = ((Y[i] < Y[j]) ? Y[i] : Y[j]) + size;
+      if (line < -1) line = -1;
+      if (end > 191) end  = 191;
+
+      byte *PI = SprGen + ((int)(SprTab[i*4+2] & (big ? 0xFC : 0xFF)) << 3);
+      byte *PJ = SprGen + ((int)(SprTab[j*4+2] & (big ? 0xFC : 0xFF)) << 3);
+
+      for (; line < end; ++line)
+      {
+        int ri = (line - Y[i]) >> mag;
+        int rj = (line - Y[j]) >> mag;
+        u32 a = (u32)PI[ri] << 8;
+        u32 b = (u32)PJ[rj] << 8;
+        if (big) { a |= PI[ri+16]; b |= PJ[rj+16]; }
+        if (mag) { a = SpreadBits(a); b = SpreadBits(b); }
+        else     { a <<= 16; b <<= 16; }
+
+        if ((dh >= 0) ? !(a & (b >> dh)) : !(b & (a >> -dh))) continue;
+
+        // Pixels overlap. Only count it if sprite j (and so i) is drawn on this line.
+        if (limit < 32)
+        {
+          int before = 0;
+          for (k = 0; k < j; ++k)
+            if ((unsigned)(line - Y[k]) < (unsigned)size) ++before;
+          if (before >= limit) continue;
+        }
+        return 1;
+      }
+    }
   }
 
-  /* No collision */
-  return(0);
+  return 0;
 }
+
 
 
 /** ScanSprites() ********************************************/

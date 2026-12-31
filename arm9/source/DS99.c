@@ -2166,6 +2166,11 @@ void LoadBIOSFiles(void)
     {
         // The shared buffer is not used yet - so we steal it for the 24K file read
         fread(SharedMemBuffer, 1, 0x6000, inFile2);
+        
+        // after loading the console GROMs, we handle the 2K outside of the normal 6K as OR mirrors
+        for (int base = 0; base < 0x6000; base += 0x2000)
+            for (int i = 0; i < 0x800; i++)
+                SharedMemBuffer[base+0x1800+i] = SharedMemBuffer[base+0x0800+i] | SharedMemBuffer[base+0x1000+i];        
         ARM9_MemCopy(MAIN_GROM, SharedMemBuffer, 0x6000);
     }
 
